@@ -13,22 +13,27 @@ import type {
   TrapResponse,
 } from '../../shared/api.ts';
 import type { Store } from './store.ts';
+import {
+  decode,
+  decodeOne,
+  isObj,
+  isRunRecord,
+  isStreak,
+  isTrapRecord,
+  type RunRecord,
+  type TrapRecord,
+} from './records.ts';
 import { K, catchesField, drawsField } from '../core/keys.ts';
 import { generateMap, houseTrapTiles } from '../core/mapgen.ts';
 import { key, samePos, type GameMap } from '../core/grid.ts';
 import { danger, moveError, trapPlacementError } from '../core/rules.ts';
 import {
   HOUSE_OWNER,
+  HOUSE_PREFIX,
   sampleTraps,
   type PoolTrap,
-  type SampledTrap,
 } from '../core/sampling.ts';
-import {
-  nextStreak,
-  runScore,
-  trapperScore,
-  type Streak,
-} from '../core/scoring.ts';
+import { nextStreak, runScore, trapperScore } from '../core/scoring.ts';
 import { cleanTrapName } from '../core/names.ts';
 import { hashString, mulberry32 } from '../core/prng.ts';
 import { isoWeek } from '../core/dates.ts';
@@ -48,26 +53,18 @@ export class GameError extends Error {
   }
 }
 
-/** Stored per trap. Immutable after creation; stats live in trapStats. */
-type TrapRecord = {
-  owner: string;
-  x: number;
-  y: number;
-  name: string;
-  createdAt: number;
-};
-
-/** Stored per run. `traps` stays on the server, never sent while the run is active. */
-type RunRecord = {
-  status: RunView['status'];
-  traps: SampledTrap[];
-  path: Pos[];
-  dangers: number[];
-  score: number;
-  killedById?: string;
+/** House traps have no stored record: their id (`house:x,y`) is the record. */
+const houseRecord = (trapId: string): TrapRecord => {
+  const [x = -1, y = -1] = trapId
+    .slice(HOUSE_PREFIX.length)
+    .split(',')
+    .map(Number);
+  return { owner: HOUSE_OWNER, x, y, name: '', createdAt: 0 };
 };
 
 export const LEADERBOARD_SIZE = 20;
+/** A claim with no stored run older than this is a crashed start, not one in flight. */
+export const STALE_CLAIM_MS = 30_000;
 
 const mapView = (m: GameMap): MapView => ({
   w: m.w,
@@ -81,16 +78,19 @@ const mapView = (m: GameMap): MapView => ({
 export const escapeMd = (s: string): string =>
   s.replace(/([\\`*_{}[\]()#+\-.!|>~^])/g, '\\$1');
 
-const parse = <T>(raw: string | undefined): T | null =>
-  raw ? (JSON.parse(raw) as T) : null;
-
 export class GameService {
   private readonly store: Store;
   private readonly now: () => Date;
+  private readonly newSeed: () => string;
 
-  constructor(store: Store, now: () => Date = () => new Date()) {
+  constructor(
+    store: Store,
+    now: () => Date = () => new Date(),
+    newSeed: () => string = () => crypto.randomUUID()
+  ) {
     this.store = store;
     this.now = now;
+    this.newSeed = newSeed;
   }
 
   day(): string {
@@ -119,11 +119,8 @@ export class GameService {
     day: string,
     trapId: string
   ): Promise<TrapRecord | null> {
-    if (trapId.startsWith('house:')) {
-      const [x, y] = trapId.slice(6).split(',').map(Number);
-      return { owner: HOUSE_OWNER, x: x!, y: y!, name: '', createdAt: 0 };
-    }
-    return parse<TrapRecord>(await this.store.hGet(K.traps(day), trapId));
+    if (trapId.startsWith(HOUSE_PREFIX)) return houseRecord(trapId);
+    return decode(await this.store.hGet(K.traps(day), trapId), isTrapRecord);
   }
 
   private async caughtBy(
@@ -195,8 +192,8 @@ export class GameService {
       this.store.get(K.streak(user)),
       this.store.get(K.tutorial(user)),
     ]);
-    const run = parse<RunRecord>(runRaw);
-    const streak = parse<Streak>(streakRaw);
+    const run = decode(runRaw, isRunRecord);
+    const streak = decode(streakRaw, isStreak);
     return {
       day,
       map,
@@ -219,7 +216,7 @@ export class GameService {
       this.store.hGetAll(K.trapStats(day)),
     ]);
     return Object.entries(traps).map(([id, raw]) => {
-      const t = JSON.parse(raw) as TrapRecord;
+      const t = decodeOne(raw, isTrapRecord);
       return {
         id,
         owner: t.owner,
@@ -231,13 +228,38 @@ export class GameService {
     });
   }
 
+  /**
+   * The day's secret seed for house traps. Random and kept server-side, so
+   * nobody can compute today's house traps from the (public) code and map.
+   */
+  private async houseSeed(day: string): Promise<string> {
+    await this.store.hSetNX(K.houseSeed(), day, this.newSeed());
+    return (await this.store.hGet(K.houseSeed(), day)) ?? this.newSeed();
+  }
+
   async startRun(userIn: string | null): Promise<RunStartResponse> {
     const user = this.requireUser(userIn);
     const day = this.day();
+    const nowMs = this.now().getTime();
     // Atomic claim: a second start (or a double tap) gets 409.
-    if ((await this.store.hSetNX(K.runClaim(day), user, '1')) === 0) {
-      // Claimed but no run stored = an earlier start crashed half-way: let them retry.
+    if ((await this.store.hSetNX(K.runClaim(day), user, String(nowMs))) === 0) {
       if (await this.store.get(K.run(day, user)))
+        throw new GameError(409, 'already_played');
+      // Claimed but no run stored: either a start is still in flight (double
+      // tap) or one crashed half-way. Only a stale claim may be retried, and
+      // only once per claim (a second atomic hSetNX), so two racing retries
+      // can't both sample a run.
+      const claimedAt = Number(
+        (await this.store.hGet(K.runClaim(day), user)) ?? 0
+      );
+      if (
+        nowMs - claimedAt < STALE_CLAIM_MS ||
+        (await this.store.hSetNX(
+          K.runClaim(day),
+          `${user}:retry:${claimedAt}`,
+          String(nowMs)
+        )) === 0
+      )
         throw new GameError(409, 'already_played');
     }
     const m = generateMap(day);
@@ -245,7 +267,7 @@ export class GameService {
     const traps = sampleTraps(
       m,
       await this.pool(day),
-      houseTrapTiles(m, day),
+      houseTrapTiles(m, await this.houseSeed(day)),
       user,
       rng
     );
@@ -261,12 +283,8 @@ export class GameService {
     await this.store.set(K.run(day, user), JSON.stringify(run));
 
     // Side effects after the run exists.
-    const draws = traps.map((t) =>
-      t.house
-        ? Promise.resolve()
-        : this.bumpTrap(day, t.id, 'draw').then(() => undefined)
-    );
-    const prevStreak = parse<Streak>(await this.store.get(K.streak(user)));
+    const draws = traps.map((t) => this.bumpTrap(day, t.id, 'draw'));
+    const prevStreak = decode(await this.store.get(K.streak(user)), isStreak);
     await Promise.all([
       ...draws,
       this.store.set(
@@ -288,7 +306,7 @@ export class GameService {
     const before = await this.stats(day, trapId);
     const field = what === 'catch' ? catchesField(trapId) : drawsField(trapId);
     const value = await this.store.hIncrBy(K.trapStats(day), field, 1);
-    if (!trapId.startsWith('house:')) {
+    if (!trapId.startsWith(HOUSE_PREFIX)) {
       const rec = await this.trapRecord(day, trapId);
       if (rec) {
         const after =
@@ -317,7 +335,7 @@ export class GameService {
     }
     const target: Pos = [to[0], to[1]];
     const day = this.day();
-    const run = parse<RunRecord>(await this.store.get(K.run(day, user)));
+    const run = decode(await this.store.get(K.run(day, user)), isRunRecord);
     if (!run) throw new GameError(404, 'no_run');
     if (run.status !== 'active') throw new GameError(409, 'run_over');
 
@@ -368,7 +386,7 @@ export class GameService {
 
   async placeTrap(userIn: string | null, body: unknown): Promise<TrapResponse> {
     const user = this.requireUser(userIn);
-    const b = (body ?? {}) as { x?: unknown; y?: unknown; name?: unknown };
+    const b = isObj(body) ? body : {};
     if (typeof b.x !== 'number' || typeof b.y !== 'number') {
       throw new GameError(400, 'bad_request', 'x and y must be numbers');
     }
@@ -376,7 +394,7 @@ export class GameService {
       throw new GameError(400, 'bad_request', 'name must be a string');
     }
     const day = this.day();
-    const run = parse<RunRecord>(await this.store.get(K.run(day, user)));
+    const run = decode(await this.store.get(K.run(day, user)), isRunRecord);
     if (!run || run.status === 'active') throw new GameError(409, 'run_first');
 
     const m = generateMap(day);
@@ -422,18 +440,29 @@ export class GameService {
       this.store.hGetAll(K.heat(day)),
       this.store.get(K.runs(day)),
     ]);
-    const list: RevealTrap[] = Object.entries(traps).map(([id, raw]) => {
-      const t = JSON.parse(raw) as TrapRecord;
-      return {
-        x: t.x,
-        y: t.y,
-        owner: t.owner,
-        name: t.name,
-        catches: Number(stats[catchesField(id)] ?? 0),
-        draws: Number(stats[drawsField(id)] ?? 0),
-      };
+    const withStats = (id: string, t: TrapRecord): RevealTrap => ({
+      x: t.x,
+      y: t.y,
+      owner: t.owner,
+      name: t.name,
+      catches: Number(stats[catchesField(id)] ?? 0),
+      draws: Number(stats[drawsField(id)] ?? 0),
     });
-    const top5 = [...list]
+    const playerTraps = Object.entries(traps).map(([id, raw]) =>
+      withStats(id, decodeOne(raw, isTrapRecord))
+    );
+    // House traps have no record, only stats (`house:x,y:d` / `:c`).
+    const houseIds = new Set(
+      Object.keys(stats)
+        .filter((f) => f.startsWith(HOUSE_PREFIX))
+        .map((f) => f.slice(0, f.lastIndexOf(':')))
+    );
+    const houseTraps = [...houseIds].map((id) =>
+      withStats(id, houseRecord(id))
+    );
+    const list = [...playerTraps, ...houseTraps];
+    // Top 5 is a shout-out to players, so the Dungeon stays out of it.
+    const top5 = [...playerTraps]
       .filter((t) => t.catches > 0)
       .sort((a, b) => b.catches - a.catches || a.draws - b.draws)
       .slice(0, 5);

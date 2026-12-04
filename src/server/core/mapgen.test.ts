@@ -45,3 +45,10 @@ test('house trap tiles are legal, distinct and deterministic', () => {
     assert.deepEqual(h, houseTrapTiles(m, d));
   }
 });
+
+test('house trap tiles depend on the secret seed, not only the day', () => {
+  const m = generateMap(DAYS[0]!);
+  const a = houseTrapTiles(m, 'seed-a');
+  const b = houseTrapTiles(m, 'seed-b');
+  assert.notDeepEqual(a, b);
+});

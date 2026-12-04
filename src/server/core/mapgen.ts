@@ -162,8 +162,12 @@ export const generateMap = (day: string): GameMap => {
  * House traps ("the Dungeon"): an ordered list of legal tiles that fill runs
  * when the player pool is thin. The list is longer than TRAPS_PER_RUN so the
  * sampler can skip any that would block every route.
+ *
+ * `seed` must be secret (the server keeps a random one per day): the map is
+ * public and so is this code, so a seed derived from the date alone would let
+ * anyone compute today's house traps.
  */
-export const houseTrapTiles = (m: GameMap, day: string): Pos[] => {
-  const rng = mulberry32(hashString(`trapline:house:${day}`));
+export const houseTrapTiles = (m: GameMap, seed: string): Pos[] => {
+  const rng = mulberry32(hashString(`trapline:house:${seed}`));
   return shuffle(rng, legalTrapTiles(m)).slice(0, HOUSE_CANDIDATES);
 };
