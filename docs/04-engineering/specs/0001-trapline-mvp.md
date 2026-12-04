@@ -9,12 +9,12 @@ Sources: docs/03-product/design-trapline.md, docs/03-product/autoplan-review-tra
 - **Why now:** Reddit Game of the Day Hackathon. Submit by **2026-12-08 12:00 PST** (hard cutoff 18:00 PST).
 - **Done when:** the acceptance criteria below pass on a real playtest subreddit, with 20+ playtesters' traps seeded.
 
-## Platform facts (verified via public sources 2026-12-03; re-verify on Day 1)
-- Devvit Web config in `devvit.json` (`$schema`; must declare `post` and/or `server`; `redis` permission). Server is compiled to a single CJS bundle (`dist/server/index.cjs`). Source: reddit/devvit-docs `devvit_web_configuration.md`.
-- Scheduled jobs: `devvit.json` → `scheduler.tasks` with cron strings, handled in a server route. Seen in several hackathon repos.
-- User-attributed comments: `reddit.submitComment({ runAs: 'USER' })` needs the `SUBMIT_COMMENT` user action declared in `devvit.json`. App comments: `runAs: 'APP'`.
-- Push notifications: **no Devvit API confirmed.** P2's reminder is OUT unless the official docs show one on Day 1.
-- Inline vs expanded entry points: inline = in-feed splash, expanded = full-screen game. Source unverified (mirror), so confirm in the official docs.
+## Platform facts (checked against the official docs 2026-12-04, Devvit 0.15.x)
+- ✅ Config lives in `devvit.json`. Entry points: `default` (inline: true, splash.html) and `game` (expanded). Server bundle: `dist/server/index.cjs`. Scaffolded from `reddit/devvit-template-react`.
+- ✅ Scheduler: `scheduler.tasks.{name}.cron` in devvit.json, with an `/internal/...` endpoint that returns `TaskResponse`. Cron jobs are rescheduled on install/upgrade (0.14.6+).
+- ✅ User actions: `permissions.reddit.asUser: ["SUBMIT_COMMENT"]`, then `submitComment({ runAs: 'USER' })`. **They only post as the user once the app version is approved.** During playtest they post as the app account (or as the owner, when the owner acts).
+- ✅ Score-comment policy (docs: guides/best-practices/game-score-comments): an app gets **rejected** if score comments are automatic, posted from the app account, posted at the top level with no message, or combined with another action. Score-only comments must be **replies to one pinned prompt comment**. If the player adds their own message, the comment may go top level.
+- ⚠️ Push notifications exist as an **experimental beta that needs approval**. Out of scope for the MVP. Reapply after the hackathon.
 
 ## Scope
 **In (MVP):** procedurally generated daily map (seeded by date), run (server-authoritative), trap placement + optional name, weighted trap sampling with a solvability check, catch counters, death card with owner, "since you left" banner, next-day Reveal heatmap, Runner + Trapper leaderboards (weekly), streak, tap-only tutorial, daily auto-post at 00:00 UTC, share-catch comment (opt-in, as user), pinned top-5 traps comment (as app), house traps for cold start.
@@ -44,7 +44,7 @@ Every rule lives on the server. The client never receives positions of unreveale
 | `lb:trapper:{week}` | zset | user → weekly trapper score (see scoring) |
 | `streak:{user}` | hash | `{last:day, count}` |
 | `seen:{day}:{user}` | string | catches count last shown (for "+N since you left") |
-| `shareOk:{user}` | string | `1` once the user has confirmed share-catch |
+| `pin:{day}` | string | commentId of the pinned prompt comment |
 
 `day` = UTC date `YYYY-MM-DD`. `week` = ISO week `YYYY-Www`.
 
@@ -55,10 +55,10 @@ Every rule lives on the server. The client never receives positions of unreveale
 | POST `/api/run/start` | — | `{runId, start, dangerAtStart}` · 409 if already played today |
 | POST `/api/run/move` | `{to:[x,y]}` | `{status:'alive', danger:n}` or `{status:'dead', trap:{owner,name,catches}}` or `{status:'escaped', score}` · 400 if not adjacent/wall |
 | POST `/api/trap` | `{x,y,name?}` | `{trapId}` · 409 if one exists, 400 if on start/exit/within 1 of start/wall |
-| POST `/api/share-catch` | `{}` | posts user comment (runAs USER) on today's post · 403 if user hasn't consented in UI |
+| POST `/api/share-catch` | `{message?}` | runAs USER: reply to the pinned prompt (no message) or top level (with message) · 400 if no trap today |
 | GET `/api/reveal/:day` | — | `{heat, traps:[{x,y,owner,name,catches}], top3}` (only for day < today) |
 | GET `/api/leaderboard?board=runner|trapper` | — | top 20 + my rank |
-| POST `/internal/scheduler/daily` | (cron `0 0 * * *`) | creates today's post, seeds house traps, pins top-5 comment on yesterday's post |
+| POST `/internal/scheduler/daily` | (cron `0 0 * * *`) | creates today's post (idempotent), seeds house traps, creates + pins the prompt/top-5 comment (`pin:{day}` = commentId) |
 
 ## Map generation (procedural, decided 2026-12-04)
 - **Deterministic:** `seed = hash('trapline:' + day)` feeds a small seeded PRNG (mulberry32). Same day → same map for everyone; any day can be regenerated, so Reveal never breaks even if `map:{day}` is lost.
@@ -103,7 +103,7 @@ Every rule lives on the server. The client never receives positions of unreveale
 5. With 0 player traps in the pool, a run still has 6 traps (house traps).
 6. Trap placement on start, exit, a wall, or a start-adjacent tile returns 400.
 7. At 00:00 UTC the scheduler creates exactly one post for the new day (idempotent: a second trigger makes no duplicate).
-8. Share-catch only posts after the user taps a confirm button, and posts under the user's name.
+8. Share-catch only posts after the player taps the separate Comment button. An empty message posts as a reply to the pinned prompt and a filled one posts top level, both `runAs: 'USER'`. No code path posts a score from the app account.
 9. On a 360 px-wide viewport, every grid tile is ≥44 px and the whole grid is visible without scrolling.
 10. From first tap to first move takes ≤15 s for a new player (manual check with 3 people).
 11. `prefers-reduced-motion` disables the shake.
@@ -151,4 +151,9 @@ Total about 40h across Dec 4–8 (+3h for procedural maps). Pure logic comes fir
 
 ## Decisions (2026-12-04, founder)
 1. **Maps are generated procedurally**, not picked from a pool of 14. Every day is new, and players can't learn the maps by heart. See ADR 0003.
-2. **Share-catch posts as the user** (`runAs: 'USER'`, `SUBMIT_COMMENT`), after a one-time opt-in confirm. Comment text: "My trap \"{name}\" caught {n} players today. Can you dodge it?" This is more interactive than posting as the app: it shows the player's name in the thread, gets replies and upvotes the way a normal comment does, and invites people to answer it. It is also practical, because Devvit supports it with one declared permission. If the user action fails or is denied, fall back to an app comment that mentions u/{user}. The pinned daily top-5 comment stays `runAs: 'APP'`.
+2. **Share-catch posts as the user** (`runAs: 'USER'`, `SUBMIT_COMMENT`). The player taps a separate **Comment my catch** button, which is never combined with Play or any other action and never needed to keep playing. There's an optional message field.
+   - Message empty: post a reply under the day's pinned prompt comment, e.g. `My trap "{name}" caught {n} today.`
+   - Message filled: post it top level as the player's own comment, with the catch line appended.
+   - **No app-account fallback.** The docs say that gets an app rejected. If the user action fails, show a toast and post nothing.
+   - The scheduler creates and pins one app comment per daily post. It holds the share prompt plus yesterday's top-5 traps, and the app edits it during the day.
+   - This is more interactive than posting as the app: the player's name shows in the thread, and the comment gets replies and votes like any other.

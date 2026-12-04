@@ -16,3 +16,4 @@ One line per skill run. Newest at the bottom.
 - 2026-12-03: /founder-brand → founder/brand.md; /design-consultation (research mode) → DESIGN.md.
 - 2026-12-03: /spec (file-only, no repo) → docs/04-engineering/specs/0001-trapline-mvp.md
 - 2026-12-04: Founder review of spec 0001: procedural maps, share-catch as user. ADR 0003. Spec approved. git init.
+- 2026-12-04: Phase 5 #1: scaffolded from reddit/devvit-template-react; platform facts checked against the official docs; share-catch corrected to follow the score-comment policy (no app fallback). Repo: github.com/fhd-codes/trapline
