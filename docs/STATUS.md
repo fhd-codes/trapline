@@ -20,7 +20,7 @@ Deadline: **2026-12-08 18:00 PST** (target: submit by 12:00 PST).
 | 1 | Scaffold + devvit.json | `chore/scaffold` #1 | ✅ code · ⏳ playtest sub needs founder |
 | 2 | Core rules, mapgen, sampling, scoring + tests | `feat/core-logic` #2 | ✅ |
 | 3 | Server routes + Redis | `feat/server-api` #3 | ✅ |
-| 5 | Scheduler: daily post, pinned prompt | `feat/daily-post` | 🟡 |
+| 5 | Scheduler: daily post, pinned prompt | `feat/daily-post` | ✅ |
 | 4 | Client: grid, run, death, trap | | ⬜ |
 | 6 | Home, since-you-left, reveal, leaderboards | | ⬜ |
 | 7 | Tutorial, motion, share-catch UI | | ⬜ |
