@@ -73,13 +73,23 @@ export const runDaily = async (deps: DailyDeps): Promise<DailyResult> => {
   let postId = await deps.store.get(K.post(day));
   let created = false;
   if (!postId) {
-    // Lock so two concurrent triggers can't both create a post.
+    // Lock so two concurrent triggers can't both create a post. Released if
+    // createPost fails, so a later trigger (cron retry, mod menu) can try again.
     if (
-      (await deps.store.hSetNX('dailyLock', day, String(now().getTime()))) === 0
+      (await deps.store.hSetNX(
+        K.dailyLock(day),
+        'lock',
+        String(now().getTime())
+      )) === 0
     ) {
       return { day, postId: '', created: false, pinId: null };
     }
-    postId = await deps.createPost(postTitle(day));
+    try {
+      postId = await deps.createPost(postTitle(day));
+    } catch (err) {
+      await deps.store.del(K.dailyLock(day));
+      throw err;
+    }
     await deps.store.set(K.post(day), postId);
     created = true;
   }
