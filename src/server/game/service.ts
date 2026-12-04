@@ -433,10 +433,10 @@ export class GameService {
         draws: Number(stats[drawsField(id)] ?? 0),
       };
     });
-    const top3 = [...list]
+    const top5 = [...list]
       .filter((t) => t.catches > 0)
       .sort((a, b) => b.catches - a.catches || a.draws - b.draws)
-      .slice(0, 3);
+      .slice(0, 5);
     const heat = Object.fromEntries(
       Object.entries(heatRaw).map(([k, v]) => [k, Number(v)])
     );
@@ -445,7 +445,8 @@ export class GameService {
       map: mapView(generateMap(day)),
       heat,
       traps: list,
-      top3,
+      top3: top5.slice(0, 3),
+      top5,
       runs: Number(runs ?? 0),
     };
   }

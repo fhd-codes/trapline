@@ -1,27 +1,22 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
-import { context } from '@devvit/web/server';
-import { createPost } from '../core/post';
+import { runDaily } from '../game/daily';
+import { dailyDeps, postUrl } from '../reddit';
 
 export const menu = new Hono();
 
+/** Mod menu: make sure today's post exists (same idempotent job as the cron). */
 menu.post('/post-create', async (c) => {
   try {
-    const post = await createPost();
-
-    return c.json<UiResponse>(
-      {
-        navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
-      },
-      200
-    );
+    const r = await runDaily(dailyDeps);
+    if (!r.postId)
+      return c.json<UiResponse>(
+        { showToast: 'Already being created. Try again.' },
+        200
+      );
+    return c.json<UiResponse>({ navigateTo: postUrl(r.postId) }, 200);
   } catch (error) {
     console.error(`Error creating post: ${error}`);
-    return c.json<UiResponse>(
-      {
-        showToast: 'Failed to create post',
-      },
-      400
-    );
+    return c.json<UiResponse>({ showToast: 'Failed to create post' }, 400);
   }
 });
