@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": true,
+  "purchases_first_month": 22,
+  "reason_code": "habit",
+  "reason": "I already do a daily puzzle with my coffee and my streak matters to me, so a free 70-second daily run that also tells me how my trap caught people is an easy add. I'd play it for the first week for sure, and probably most of the month, but only because it fits the ritual I already have.",
+  "objection": "Once a day is the thing that worries me. Wordle works because one a day is the whole point, but a game where I can only ever do one round and then wait is the kind of thing I get bored of after two weeks, and the trap-catch counter climbing while I'm away feels like it'll make me check back less, not more.",
+  "would_change_my_mind": "If the streak and leaderboard felt meaningful after a few weeks, like I actually got ranked against people I know or the trap counts felt like they reward skill rather than luck, I'd keep going past the first month.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 5,
+  "price_too_expensive": 10
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already have a 40-day streak going in my language app and I don't need another daily thing fighting for my break time. Trapline sounds fun to argue about in the comments, but I'd try it once and drift off.",
+  "objection": "Dying on a trap someone else placed feels like luck, not skill, so I'd stop caring about the game after a day or two.",
+  "would_change_my_mind": "If placing a trap took real skill and I could see my trap catching people and get some comeback in the comments, I'd stick around.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 5,
+  "price_too_expensive": 10
+}

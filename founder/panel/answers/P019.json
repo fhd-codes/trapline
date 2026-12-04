@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already have my daily Wordle-type puzzles and a couple of casual games I open without thinking. Seventy seconds is short, but it's one more thing to remember every day, and I'd just keep doing what I already do.",
+  "objection": "Why would I add a fourth daily thing when I'm already stretched for attention? The traps-placed-by-strangers idea sounds fun for a day, but I don't see why I'd keep coming back to it.",
+  "would_change_my_mind": "If it replaced one of the daily games I already play, or if the leaderboard and streak made me feel like I'd lose something by skipping a day.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

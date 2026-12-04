@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already have my Wordle before work and that slot is full. Minesweeper never clicked for me, so a board where I step on other people's traps sounds like a chore with a gimmick on top. I'd try it once out of curiosity, but I wouldn't build a streak around it.",
+  "objection": "Why would I keep a second daily puzzle when I already have one I like? Stacking a second streak on top of Wordle feels like homework.",
+  "would_change_my_mind": "If it ran on the same daily slot as Wordle and felt quick enough that I could finish both before I leave for work.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

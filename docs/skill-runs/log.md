@@ -1,0 +1,18 @@
+# Skill run log
+
+One line per skill run. Newest at the bottom.
+
+| Date | Skill | Result (one line) | File written |
+|---|---|---|---|
+
+
+## 2026-12-03: Idea + validation
+- /office-hours framing, founder-board, competitors, consumer, cfo: run manually (founder skills not installed). Outputs: 00-idea/idea-niche.md, 01-validation/validation-niche.md, decisions/0001-gate1-niche.md
+- Devpost pages returned 403 to fetch. The competitor scan is not checked against the real gallery.
+- 2026-12-03: Rules confirmed via web search (deadline Dec 8). Gate 1 rescoped: archive mode + seeding for judges.
+- 2026-12-03: Uniqueness check: NICHE rejected, TRAPLINE chosen. See 01-validation/uniqueness-check.md
+- 2026-12-03: /office-hours (builder) → design-trapline.md; validation-trapline.md; decision 0002; condensed /autoplan → autoplan-review-trapline.md (full pipeline not run: no git, size).
+- 2026-12-03: /founder-consumer run for real (20 players, seed 612467): 25% retain week 1 (upper bound). Plan amended P1–P5.
+- 2026-12-03: /founder-brand → founder/brand.md; /design-consultation (research mode) → DESIGN.md.
+- 2026-12-03: /spec (file-only, no repo) → docs/04-engineering/specs/0001-trapline-mvp.md
+- 2026-12-04: Founder review of spec 0001: procedural maps, share-catch as user. ADR 0003. Spec approved. git init.

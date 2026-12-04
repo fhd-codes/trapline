@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": true,
+  "purchases_first_month": 10,
+  "reason_code": "habit",
+  "reason": "I already keep a 40-day streak going in a language app and I like anything with a leaderboard I can climb. A one-round daily puzzle that takes about 70 seconds fits between other things on my phone, and the deadliest-trapper board is the part that would make me check it.",
+  "objection": "Strangers' traps are random from my side. If other people placed them badly or on purpose, I could lose a run to bad luck and I already quit games where luck decides the result.",
+  "would_change_my_mind": "If the leaderboard showed I could actually improve my rank by being good at the Minesweeper-style reading, not just by hoping the traps were placed well.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 5,
+  "price_too_expensive": 10
+}

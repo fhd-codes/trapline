@@ -1,0 +1,145 @@
+{
+ "business": "TRAPLINE, a free daily game inside a Reddit post (Devvit)",
+ "seed": 612467,
+ "dealt": 20,
+ "answered": 20,
+ "skipped": [],
+ "buys": 5,
+ "passes": 15,
+ "buy_rate": 0.25,
+ "by_segment": [
+  [
+   "Older casual player",
+   3,
+   0.3333333333333333
+  ],
+  [
+   "Student / young Redditor",
+   8,
+   0.25
+  ],
+  [
+   "Working adult, scrolls on breaks",
+   9,
+   0.2222222222222222
+  ]
+ ],
+ "by_behaviour": [
+  [
+   "Leaderboard competitor",
+   3,
+   0.6666666666666666
+  ],
+  [
+   "Daily-puzzle ritualist",
+   4,
+   0.5
+  ],
+  [
+   "Busy, low attention",
+   3,
+   0.3333333333333333
+  ],
+  [
+   "Lurker scroller",
+   4,
+   0.0
+  ],
+  [
+   "Comment-section regular",
+   4,
+   0.0
+  ],
+  [
+   "Try-once novelty seeker",
+   2,
+   0.0
+  ]
+ ],
+ "by_income": [
+  [
+   "$68,000 and up",
+   7,
+   0.42857142857142855
+  ],
+  [
+   "under $19,000",
+   6,
+   0.3333333333333333
+  ],
+  [
+   "$19,000 to $68,000",
+   7,
+   0.0
+  ]
+ ],
+ "why_not": [
+  [
+   "habit",
+   12,
+   [
+    "The traps idea is fun, and it's free and only takes about 70 seconds. But my first thought is that I won't remember to come back tomorrow, and I already have one streak I'm protecting, so I'm not starting another one.",
+    "I already do my Wordle before work and that is my puzzle slot. Trapline is a Minesweeper-style grid and Minesweeper never clicked for me, so I'd try it once out of curiosity and probably not come back."
+   ],
+   [
+    "P001",
+    "P002"
+   ]
+  ],
+  [
+   "need",
+   2,
+   [
+    "I already have enough daily games. I do Wordle and one or two others on my break, and another daily just means one more streak I have to remember to keep alive.",
+    "I'll try it once because it's free and it's a Reddit post, but why would I care about strangers' traps? I already have Wordle and one other puzzle, and I'm not going to add another daily thing that I'll forget about by Thursday."
+   ],
+   [
+    "P007",
+    "P020"
+   ]
+  ],
+  [
+   "quality",
+   1,
+   [
+    "I do Wordle before work and a 70-second game is not too much time, but Minesweeper never clicked for me, and this is Minesweeper with strangers' traps in it. I would have to work out the rules before I could enjoy it, and I don't think I'd bother."
+   ],
+   [
+    "P015"
+   ]
+  ]
+ ],
+ "why_yes": [
+  [
+   "habit",
+   5,
+   [
+    "I already do a Wordle-type puzzle on my phone most mornings and I like watching my name climb a leaderboard. It is free and takes about a minute and a bit, so I would give it a week.",
+    "I already do a daily puzzle with my coffee and my streak matters to me, so a free 70-second daily run that also tells me how my trap caught people is an easy add. I'd play it for the first week for sure, and probably most of the month, but only because it fits the ritual I already have."
+   ],
+   [
+    "P004",
+    "P008"
+   ]
+  ]
+ ],
+ "flip": [
+  "A notification that tells me someone trapped me overnight and I can see my catch count.",
+  "If the trap and leaderboard drama were actually being argued about in the comments I already read, so that not playing meant missing the thread.",
+  "If a few people I actually talk to on Reddit were already playing it and posting about who trapped them, so it turned into a thread I'd want to read every day.",
+  "If my friends were already playing it and we compared results, so it became a social thing I'd miss if I skipped it.",
+  "A reason to play more than once a day, or a leaderboard where my own skill, not other people's traps, decides my rank.",
+  "If it replaced one of the dailies I already play, or if it was so quick and fun that I forgot about it once I put the phone down.",
+  "A daily reminder or streak that actually pulls me back, plus proof the trapping part is fun to watch and not just a random leaderboard.",
+  "If it ran on the same daily slot as Wordle and felt quick enough that I could finish both before I leave for work.",
+  "If a couple of my friends were already playing it every day, so there was someone to compare runs and traps with.",
+  "If the first run took under a minute to understand, with no reading, and it felt as easy to start as Wordle.",
+  "If my friends were already playing it and posting their trap counts, so the leaderboard felt like a group I'm part of.",
+  "If placing a trap took real skill and I could see my trap catching people and get some comeback in the comments, I'd stick around.",
+  "A notification or a post-game message saying my trap has already caught people while I was asleep, so there's a reason to open it each morning.",
+  "If it replaced one of the daily games I already play, or if the leaderboard and streak made me feel like I'd lose something by skipping a day.",
+  "If the traps caught people I actually know, or if getting caught by a trap gave me something I'd want, like a reason to come back the next day."
+ ],
+ "purchases_first_month_per_buyer": 12.4,
+ "price_answers": 20
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": true,
+  "purchases_first_month": 12,
+  "reason_code": "habit",
+  "reason": "I already do a Wordle-type puzzle on my phone most mornings and I like watching my name climb a leaderboard. It is free and takes about a minute and a bit, so I would give it a week.",
+  "objection": "Reddit game posts usually feel janky or slow to load, and if the traps are just luck I will get bored and quit, the way I quit any game where luck decides.",
+  "would_change_my_mind": "If it loads fast on my phone with one thumb and the leaderboard rewards real skill rather than who got lucky with traps.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 5,
+  "price_too_expensive": 10
+}

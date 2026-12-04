@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "My morning is already Wordle and Connections, and that slot is full. The trap idea is clever, but a second daily thing that lives inside a Reddit post feels like homework on top of my streaks.",
+  "objection": "Another daily thing to remember, and it sits inside Reddit, where I'd end up scrolling instead of just playing and leaving.",
+  "would_change_my_mind": "If my friends were already playing it and we compared results, so it became a social thing I'd miss if I skipped it.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I won't remember to come back tomorrow. I'm on Reddit for the threads and the drama, not for puzzles, and I already forget the Wordle-type stuff I actually like.",
+  "objection": "Whether I'd even open it the next morning. A daily thing needs a reason to come back, and a trap I placed would have to matter enough to pull me back, which I doubt.",
+  "would_change_my_mind": "A notification or a post-game message saying my trap has already caught people while I was asleep, so there's a reason to open it each morning.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 2,
+  "price_too_expensive": 3
+}

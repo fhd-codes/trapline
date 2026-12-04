@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Kofi",
+  "age": 44,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 46000,
+  "behaviour": "Lurker scroller",
+  "behaviour_how": "Rarely comments, taps on a game post if it looks quick, rarely returns.",
+  "objection": "I won't remember to come back tomorrow",
+  "habit": "you have a 40-day streak in a language app"
+ },
+ {
+  "id": "P002",
+  "name": "Declan",
+  "age": 26,
+  "segment": "Older casual player",
+  "income": 115000,
+  "behaviour": "Comment-section regular",
+  "behaviour_how": "Comes for the threads and drama more than the game.",
+  "objection": "Minesweeper never clicked for me",
+  "habit": "you do the Wordle before work"
+ },
+ {
+  "id": "P003",
+  "name": "Kai",
+  "age": 39,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 43000,
+  "behaviour": "Comment-section regular",
+  "behaviour_how": "Comes for the threads and drama more than the game.",
+  "objection": "I already have enough daily games",
+  "habit": "you mostly browse r/all and a few hobby subs"
+ },
+ {
+  "id": "P004",
+  "name": "Zara",
+  "age": 31,
+  "segment": "Student / young Redditor",
+  "income": 6000,
+  "behaviour": "Leaderboard competitor",
+  "behaviour_how": "Plays to rank, quits games where luck decides.",
+  "objection": "Reddit game posts usually feel janky or slow to load",
+  "habit": "you play on your phone with one thumb"
+ },
+ {
+  "id": "P005",
+  "name": "Sana",
+  "age": 33,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 100000,
+  "behaviour": "Daily-puzzle ritualist",
+  "behaviour_how": "Plays Wordle/Connections every morning, shares results, keeps streaks.",
+  "objection": "I already have enough daily games",
+  "habit": "you do the Wordle before work"
+ },
+ {
+  "id": "P006",
+  "name": "Ethan",
+  "age": 43,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 67000,
+  "behaviour": "Leaderboard competitor",
+  "behaviour_how": "Plays to rank, quits games where luck decides.",
+  "objection": "If I can only play once a day I'll lose interest",
+  "habit": "you have a 40-day streak in a language app"
+ },
+ {
+  "id": "P007",
+  "name": "Celine",
+  "age": 35,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 68000,
+  "behaviour": "Busy, low attention",
+  "behaviour_how": "Only plays if it takes under a minute and needs no tutorial.",
+  "objection": "I already have enough daily games",
+  "habit": "you mostly browse r/all and a few hobby subs"
+ },
+ {
+  "id": "P008",
+  "name": "Maya",
+  "age": 20,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 72000,
+  "behaviour": "Daily-puzzle ritualist",
+  "behaviour_how": "Plays Wordle/Connections every morning, shares results, keeps streaks.",
+  "objection": "If I can only play once a day I'll lose interest",
+  "habit": "you have a 40-day streak in a language app"
+ },
+ {
+  "id": "P009",
+  "name": "Rohan",
+  "age": 17,
+  "segment": "Student / young Redditor",
+  "income": 21000,
+  "behaviour": "Lurker scroller",
+  "behaviour_how": "Rarely comments, taps on a game post if it looks quick, rarely returns.",
+  "objection": "Reddit game posts usually feel janky or slow to load",
+  "habit": "you mostly browse r/all and a few hobby subs"
+ },
+ {
+  "id": "P010",
+  "name": "Nico",
+  "age": 36,
+  "segment": "Older casual player",
+  "income": 106000,
+  "behaviour": "Daily-puzzle ritualist",
+  "behaviour_how": "Plays Wordle/Connections every morning, shares results, keeps streaks.",
+  "objection": "Reddit game posts usually feel janky or slow to load",
+  "habit": "you mostly browse r/all and a few hobby subs"
+ },
+ {
+  "id": "P011",
+  "name": "Andre",
+  "age": 19,
+  "segment": "Student / young Redditor",
+  "income": 16000,
+  "behaviour": "Leaderboard competitor",
+  "behaviour_how": "Plays to rank, quits games where luck decides.",
+  "objection": "Why would I care about strangers' traps?",
+  "habit": "you have a 40-day streak in a language app"
+ },
+ {
+  "id": "P012",
+  "name": "Alma",
+  "age": 30,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 69000,
+  "behaviour": "Daily-puzzle ritualist",
+  "behaviour_how": "Plays Wordle/Connections every morning, shares results, keeps streaks.",
+  "objection": "Minesweeper never clicked for me",
+  "habit": "you do the Wordle before work"
+ },
+ {
+  "id": "P013",
+  "name": "Finn",
+  "age": 31,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 94000,
+  "behaviour": "Busy, low attention",
+  "behaviour_how": "Only plays if it takes under a minute and needs no tutorial.",
+  "objection": "I won't remember to come back tomorrow",
+  "habit": "you open Reddit on the toilet and on the bus"
+ },
+ {
+  "id": "P014",
+  "name": "Ivy",
+  "age": 44,
+  "segment": "Student / young Redditor",
+  "income": 6000,
+  "behaviour": "Try-once novelty seeker",
+  "behaviour_how": "Tries every new game post once, almost never sticks.",
+  "objection": "I already have enough daily games",
+  "habit": "you mostly browse r/all and a few hobby subs"
+ },
+ {
+  "id": "P015",
+  "name": "Luis",
+  "age": 45,
+  "segment": "Student / young Redditor",
+  "income": 17000,
+  "behaviour": "Lurker scroller",
+  "behaviour_how": "Rarely comments, taps on a game post if it looks quick, rarely returns.",
+  "objection": "Minesweeper never clicked for me",
+  "habit": "you do the Wordle before work"
+ },
+ {
+  "id": "P016",
+  "name": "Mason",
+  "age": 18,
+  "segment": "Older casual player",
+  "income": 57000,
+  "behaviour": "Lurker scroller",
+  "behaviour_how": "Rarely comments, taps on a game post if it looks quick, rarely returns.",
+  "objection": "Why would I care about strangers' traps?",
+  "habit": "you have a 40-day streak in a language app"
+ },
+ {
+  "id": "P017",
+  "name": "Jordan",
+  "age": 28,
+  "segment": "Working adult, scrolls on breaks",
+  "income": 50000,
+  "behaviour": "Comment-section regular",
+  "behaviour_how": "Comes for the threads and drama more than the game.",
+  "objection": "Dying on a random trap feels like luck, not skill",
+  "habit": "you have a 40-day streak in a language app"
+ },
+ {
+  "id": "P018",
+  "name": "Kenji",
+  "age": 26,
+  "segment": "Student / young Redditor",
+  "income": 7000,
+  "behaviour": "Comment-section regular",
+  "behaviour_how": "Comes for the threads and drama more than the game.",
+  "objection": "I won't remember to come back tomorrow",
+  "habit": "you play on your phone with one thumb"
+ },
+ {
+  "id": "P019",
+  "name": "Sienna",
+  "age": 21,
+  "segment": "Student / young Redditor",
+  "income": 14000,
+  "behaviour": "Busy, low attention",
+  "behaviour_how": "Only plays if it takes under a minute and needs no tutorial.",
+  "objection": "I already have enough daily games",
+  "habit": "you mostly browse r/all and a few hobby subs"
+ },
+ {
+  "id": "P020",
+  "name": "Leila",
+  "age": 20,
+  "segment": "Student / young Redditor",
+  "income": 19000,
+  "behaviour": "Try-once novelty seeker",
+  "behaviour_how": "Tries every new game post once, almost never sticks.",
+  "objection": "Why would I care about strangers' traps?",
+  "habit": "you play on your phone with one thumb"
+ }
+]

@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "The streak part appeals to me, since I already protect a 40-day streak in my language app. But I quit games where luck decides, and having my trap's catch count decide my ranking feels like that. Once a day also means I'd forget it or stop caring by day four.",
+  "objection": "Once a day is too thin to keep me coming back, and the trapper leaderboard depends on whoever happens to walk into my trap, not on anything I did.",
+  "would_change_my_mind": "A reason to play more than once a day, or a leaderboard where my own skill, not other people's traps, decides my rank.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.2,
+  "price_expensive": 3,
+  "price_too_expensive": 6
+}

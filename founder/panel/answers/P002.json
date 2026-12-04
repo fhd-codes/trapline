@@ -1,0 +1,13 @@
+{
+  "id": "P002",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already do my Wordle before work and that is my puzzle slot. Trapline is a Minesweeper-style grid and Minesweeper never clicked for me, so I'd try it once out of curiosity and probably not come back.",
+  "objection": "The core move is guessing safe tiles from numbers, which is the Minesweeper thing I already bounced off. Placing traps that catch strangers sounds fun for a day, but I don't see why I'd keep coming back to it every morning.",
+  "would_change_my_mind": "If the trap and leaderboard drama were actually being argued about in the comments I already read, so that not playing meant missing the thread.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

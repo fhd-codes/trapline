@@ -1,0 +1,13 @@
+{
+  "id": "P016",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already have my daily routine: a 40-day streak in a language app and a couple of Wordle-type games. Walking through a dungeon full of strangers' traps sounds like a gimmick, and I don't see why I'd add another daily thing to keep up with.",
+  "objection": "Why would I care about strangers' traps? The whole point is other people's traps catching me, and I don't know any of them, so I have no reason to feel invested in the outcome.",
+  "would_change_my_mind": "If my friends were already playing it and posting their trap counts, so the leaderboard felt like a group I'm part of.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P014",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already do Wordle and two other dailies on my phone, and I don't stick with new ones. I'd try the 70-second dungeon once to see what the traps thing is, then probably forget it by Thursday.",
+  "objection": "Every day I'd have to fit one more thing into the same small slot, and I've already got my routine. Other people's traps catching strangers doesn't sound like a reason to come back.",
+  "would_change_my_mind": "If a couple of my friends were already playing it every day, so there was someone to compare runs and traps with.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 5,
+  "price_too_expensive": 10
+}

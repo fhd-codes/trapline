@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "The traps idea is fun, and it's free and only takes about 70 seconds. But my first thought is that I won't remember to come back tomorrow, and I already have one streak I'm protecting, so I'm not starting another one.",
+  "objection": "It's one more daily thing to remember, and I'd end up breaking a streak I never meant to start.",
+  "would_change_my_mind": "A notification that tells me someone trapped me overnight and I can see my catch count.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

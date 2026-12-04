@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": true,
+  "purchases_first_month": 9,
+  "reason_code": "habit",
+  "reason": "I already do a Wordle-type puzzle most mornings, and a 70-second game I can finish on the bus fits that slot. The trap-your-friends angle is more fun than I expected, but I would only keep it up if it stuck to my routine.",
+  "objection": "I won't remember to come back tomorrow. It lives inside a Reddit post that scrolls away, so unless it becomes a daily habit it fades within a week.",
+  "would_change_my_mind": "A daily reminder or a pinned spot that shows up in my Reddit feed each morning without me having to look for it.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

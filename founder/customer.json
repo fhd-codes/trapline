@@ -1,0 +1,35 @@
+{
+  "business": "TRAPLINE, a free daily game inside a Reddit post (Devvit)",
+  "target": "Reddit users 16-45 who scroll Reddit daily on their phone and play at least one daily puzzle (Wordle-type) or casual game",
+  "where": "Inside Reddit (mobile app mostly), in a games subreddit or a subreddit that installed it",
+  "age": [16, 45],
+  "segments": [
+    {"name": "Student / young Redditor", "share": 0.40, "income": [0, 25000]},
+    {"name": "Working adult, scrolls on breaks", "share": 0.45, "income": [30000, 110000]},
+    {"name": "Older casual player", "share": 0.15, "income": [40000, 140000]}
+  ],
+  "behaviours": [
+    {"name": "Daily-puzzle ritualist", "share": 0.22, "how": "Plays Wordle/Connections every morning, shares results, keeps streaks."},
+    {"name": "Leaderboard competitor", "share": 0.15, "how": "Plays to rank, quits games where luck decides."},
+    {"name": "Comment-section regular", "share": 0.18, "how": "Comes for the threads and drama more than the game."},
+    {"name": "Lurker scroller", "share": 0.20, "how": "Rarely comments, taps on a game post if it looks quick, rarely returns."},
+    {"name": "Try-once novelty seeker", "share": 0.12, "how": "Tries every new game post once, almost never sticks."},
+    {"name": "Busy, low attention", "share": 0.13, "how": "Only plays if it takes under a minute and needs no tutorial."}
+  ],
+  "objections": [
+    "Dying on a random trap feels like luck, not skill",
+    "I already have enough daily games",
+    "I won't remember to come back tomorrow",
+    "Reddit game posts usually feel janky or slow to load",
+    "Why would I care about strangers' traps?",
+    "If I can only play once a day I'll lose interest",
+    "Minesweeper never clicked for me"
+  ],
+  "habits": [
+    "you open Reddit on the toilet and on the bus",
+    "you do the Wordle before work",
+    "you have a 40-day streak in a language app",
+    "you mostly browse r/all and a few hobby subs",
+    "you play on your phone with one thumb"
+  ]
+}
