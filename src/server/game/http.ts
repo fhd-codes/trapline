@@ -13,6 +13,7 @@ import type {
 import { GameError, GameService } from './service.ts';
 import type { Store } from './store.ts';
 import { K } from '../core/keys.ts';
+import { isObj } from './records.ts';
 
 /** Everything the API needs from the platform. Real Devvit in prod, fakes in tests. */
 export type ApiDeps = {
@@ -60,9 +61,9 @@ export const createApi = (deps: ApiDeps): Hono => {
   );
 
   api.post('/run/move', async (c) => {
-    const body = (await readJson(c)) as { to?: unknown };
+    const body = await readJson(c);
     return c.json<MoveResponse>(
-      await game.move(await deps.currentUser(), body.to)
+      await game.move(await deps.currentUser(), isObj(body) ? body.to : null)
     );
   });
 
@@ -93,12 +94,14 @@ export const createApi = (deps: ApiDeps): Hono => {
    * prompt; with a message → top level.
    */
   api.post('/share-catch', async (c) => {
-    const body = (await readJson(c)) as { message?: unknown };
+    const body = await readJson(c);
     const { text, topLevel } = await game.shareText(
       await deps.currentUser(),
-      body.message
+      isObj(body) ? body.message : undefined
     );
-    const postId = deps.postId();
+    // The run is always today's, so the comment goes on today's post (where
+    // the pinned prompt also lives), even when an older post was opened.
+    const postId = (await deps.store.get(K.post(game.day()))) ?? deps.postId();
     if (!postId) throw new GameError(400, 'no_post');
     let parent = postId;
     if (!topLevel) {
