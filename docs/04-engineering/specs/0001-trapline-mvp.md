@@ -34,17 +34,22 @@ Every rule lives on the server. The client never receives positions of unreveale
 ## Data model (Redis)
 | Key | Type | Content |
 |---|---|---|
-| `map:{day}` | string(JSON) | `{w:7,h:7,start:[x,y],exit:[x,y],walls:[[x,y]...]}`, made by `generateMap(seed(day))`, then cached |
 | `post:{day}` | string | postId of the daily post |
-| `traps:{day}` | hash | trapId → JSON `{owner, x, y, name, catches, draws, createdAt}` |
-| `trapByUser:{day}` | hash | username → trapId (one trap/user/day) |
-| `run:{day}:{user}` | string(JSON) | `{trapIds:[...6], path:[[x,y]...], status:'active'|'dead'|'escaped', killedBy?, score}` |
-| `heat:{day}` | hash | `"x,y"` → steps |
-| `lb:runner:{week}` | zset | user → best weekly run score (sum of daily) |
-| `lb:trapper:{week}` | zset | user → weekly trapper score (see scoring) |
-| `streak:{user}` | hash | `{last:day, count}` |
-| `seen:{day}:{user}` | string | catches count last shown (for "+N since you left") |
 | `pin:{day}` | string | commentId of the pinned prompt comment |
+| `traps:{day}` | hash | trapId (`t:{user}`) → JSON `{owner, x, y, name, createdAt}` (immutable) |
+| `trapStats:{day}` | hash | `{trapId}:c` / `{trapId}:d` → catches / draws. Updated with atomic `hIncrBy`, so two catches at once can't overwrite each other. House traps use id `house:x,y`. |
+| `trapByUser:{day}` | hash | username → trapId (one trap/user/day via `hSetNX`) |
+| `runClaim:{day}` | hash | username → 1 (one run/user/day via `hSetNX`; a claim with no run = crashed start, may retry) |
+| `run:{day}:{user}` | string(JSON) | `{traps:[...6], path, dangers, status, killedById?, score}`. `traps` never leaves the server. |
+| `heat:{day}` | hash | `"x,y"` → steps |
+| `runs:{day}` | string | number of runs started |
+| `lb:runner:{week}` | zset | user → sum of daily run scores |
+| `lb:trapper:{week}` | zset | user → sum of their traps' trapper scores (kept in step with a delta on every draw/catch) |
+| `streak:{user}` | string(JSON) | `{last:day, count}` |
+| `seen:{day}:{user}` | string | catches count last shown (for "+N since you left") |
+| `tutorial:{user}` | string | `1` when the tutorial is done |
+
+The map is not stored: `generateMap(day)` is pure, so the server rebuilds it on every request.
 
 `day` = UTC date `YYYY-MM-DD`. `week` = ISO week `YYYY-Www`.
 
@@ -55,8 +60,9 @@ Every rule lives on the server. The client never receives positions of unreveale
 | POST `/api/run/start` | — | `{runId, start, dangerAtStart}` · 409 if already played today |
 | POST `/api/run/move` | `{to:[x,y]}` | `{status:'alive', danger:n}` or `{status:'dead', trap:{owner,name,catches}}` or `{status:'escaped', score}` · 400 if not adjacent/wall |
 | POST `/api/trap` | `{x,y,name?}` | `{trapId}` · 409 if one exists, 400 if on start/exit/within 1 of start/wall |
-| POST `/api/share-catch` | `{message?}` | runAs USER: reply to the pinned prompt (no message) or top level (with message) · 400 if no trap today |
-| GET `/api/reveal/:day` | — | `{heat, traps:[{x,y,owner,name,catches}], top3}` (only for day < today) |
+| POST `/api/share-catch` | `{message?}` | `{commentId, placement}` runAs USER: reply to the pinned prompt (no message) or top level (with message) · 400 no trap · 409 no pinned prompt · 502 user comment failed (no app fallback) |
+| GET `/api/reveal/:day` | — | `{day, map, heat, traps, top3, runs}` · 403 for today or later, 400 bad day |
+| POST `/api/tutorial/done` | — | `{ok}` |
 | GET `/api/leaderboard?board=runner|trapper` | — | top 20 + my rank |
 | POST `/internal/scheduler/daily` | (cron `0 0 * * *`) | creates today's post (idempotent), seeds house traps, creates + pins the prompt/top-5 comment (`pin:{day}` = commentId) |
 

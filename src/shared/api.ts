@@ -1,1 +1,100 @@
+/** Wire types shared by client and server. Positions are [x, y]. */
+export type Pos = [number, number];
+
+export type MapView = {
+  w: number;
+  h: number;
+  start: Pos;
+  exit: Pos;
+  walls: Pos[];
+};
+
+export type RunStatus = 'active' | 'dead' | 'escaped';
+
+/** What the client may see of a run. Never includes unrevealed trap tiles. */
+export type RunView = {
+  status: RunStatus;
+  path: Pos[];
+  /** Danger number for every visited tile, same order as `path`. */
+  dangers: number[];
+  score: number;
+  /** Only once dead: the trap that caught you. */
+  killedBy?: CaughtBy;
+};
+
+export type CaughtBy = {
+  x: number;
+  y: number;
+  owner: string;
+  name: string;
+  catches: number;
+};
+
+export type MyTrap = {
+  x: number;
+  y: number;
+  name: string;
+  catches: number;
+  draws: number;
+  newSinceSeen: number;
+};
+
+export type TodayResponse = {
+  day: string;
+  map: MapView;
+  user: string | null;
+  me: {
+    played: boolean;
+    run: RunView | null;
+    trap: MyTrap | null;
+    streak: number;
+    tutorialDone: boolean;
+  };
+};
+
+export type RunStartResponse = { run: RunView };
+
+export type MoveResponse =
+  | { status: 'alive'; danger: number; run: RunView }
+  | { status: 'dead'; trap: CaughtBy; run: RunView }
+  | { status: 'escaped'; score: number; run: RunView };
+
+export type TrapRequest = { x: number; y: number; name?: string };
+export type TrapResponse = { trapId: string };
+
+export type RevealTrap = {
+  x: number;
+  y: number;
+  owner: string;
+  name: string;
+  catches: number;
+  draws: number;
+};
+export type RevealResponse = {
+  day: string;
+  map: MapView;
+  /** "x,y" → steps on that tile. */
+  heat: Record<string, number>;
+  traps: RevealTrap[];
+  top3: RevealTrap[];
+  runs: number;
+};
+
+export type Board = 'runner' | 'trapper';
+export type LeaderboardRow = { rank: number; user: string; score: number };
+export type LeaderboardResponse = {
+  board: Board;
+  week: string;
+  top: LeaderboardRow[];
+  me: LeaderboardRow | null;
+};
+
+export type ShareRequest = { message?: string };
+export type ShareResponse = {
+  commentId: string;
+  placement: 'reply' | 'top-level';
+};
+
+export type ApiError = { error: string; detail?: string };
+
 export type HealthResponse = { ok: true; postId: string | null };
