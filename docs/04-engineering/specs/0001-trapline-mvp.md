@@ -63,9 +63,9 @@ Every rule lives on the server. The client never receives positions of unreveale
 ## Map generation (procedural, decided 2026-12-04)
 - **Deterministic:** `seed = hash('trapline:' + day)` feeds a small seeded PRNG (mulberry32). Same day → same map for everyone; any day can be regenerated, so Reveal never breaks even if `map:{day}` is lost.
 - **Grid:** 7×7. Start on a random left-column tile, exit on a random right-column tile.
-- **Walls:** 6–10 walls placed at random. Never on start/exit or their 8 neighbours.
+- **Walls:** 7–11 walls, drawn as short segments (2–3 tiles, straight or diagonal) in columns 1–5. Never on start/exit or their 8 neighbours. (The first version scattered single walls; 95% of maps then had the trivial 6-move path.)
 - **Validity (rejects and retries with `seed+n`, max 50 tries):**
-  1. BFS shortest start→exit path is 6–9 moves (not trivial, not a maze).
+  1. BFS shortest start→exit path is 7–10 moves (not trivial, not a maze).
   2. At least 2 tile-disjoint start→exit paths exist, so 6 traps can't wall off the map with no valid sample.
   3. ≥ 30 open tiles are legal trap spots.
 - **Fallback:** if 50 tries fail, use 1 of 3 hand-made safety maps (`SAFETY_MAPS[dayIndex % 3]`). Logged as a warning.
@@ -76,8 +76,8 @@ Every rule lives on the server. The client never receives positions of unreveale
 - **Danger number** = count of the run's *sampled* traps in the 8 neighbours of the current tile.
 - **Sampling at run start:** take 6 distinct-tile traps from `traps:{day}`, excluding the player's own.
   - Weight = `min((catches+1)/(draws+2), 3*median)`.
-  - Check by BFS that a start→exit path avoiding them exists. Resample up to 10× if not.
-  - Fill any shortfall from 6 fixed **house traps** per map (owner shown as "the Dungeon").
+  - Accept a trap only if its tile is new and a trap-free start→exit route still exists (BFS); otherwise skip it and draw the next one. Every run is solvable by construction, so no resampling is needed.
+  - Fill any shortfall from 12 ordered **house trap** candidates per map, generated from the date (owner shown as "the Dungeon").
   - `draws++` for each sampled trap.
 - **Death:** moving onto a sampled trap tile → `catches++` on that trap, run is dead, `heat` updated.
 - **Run score:** `10 × tiles_visited_unique + (escaped ? 100 + max(0, 40 − moves) : 0)`.
