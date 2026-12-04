@@ -1,0 +1,173 @@
+import { expect, test } from '@playwright/test';
+import { playRun, reset, seed } from './helpers';
+
+test.beforeEach(async ({ page }) => {
+  await reset(page);
+});
+
+test('new player: splash → practice → run → result card → set trap → home', async ({
+  page,
+}) => {
+  await seed(page, 20);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+
+  await page.goto('/splash.html?as=newbie');
+  await expect(page.getByRole('heading', { name: 'TRAPLINE' })).toBeVisible();
+  await expect(page.getByText(/runs · .* traps set today/)).toBeVisible();
+  await page.getByRole('button', { name: 'Play (1 min)' }).click();
+
+  // Practice board: 3×3, reach the exit.
+  await expect(page.getByRole('heading', { name: 'PRACTICE' })).toBeVisible();
+  await page.getByRole('button', { name: /Column 2, row 2/ }).click();
+  await page.getByRole('button', { name: /Column 3, row 2/ }).click();
+  await page.getByRole('button', { name: "Play today's board" }).click();
+
+  await page.getByRole('button', { name: 'Start run' }).click();
+  const outcome = await playRun(page);
+  if (outcome === 'CAUGHT') {
+    // The hero moment: a real owner is named.
+    await expect(page.getByText(/u\/bot_\d+|the Dungeon/)).toBeVisible();
+    await expect(page.getByText(/caught today/)).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Set yours →' }).click();
+
+  await expect(
+    page.getByRole('heading', { name: 'SET YOUR TRAP' })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap a tile' })).toBeDisabled();
+  await page.locator('[role=grid] button:not([disabled])').nth(8).click();
+  await page.getByRole('textbox').fill('Ankle Biter');
+  await page.getByRole('button', { name: 'Arm trap' }).click();
+
+  await expect(page.getByText('“Ankle Biter”')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Comment my catch' })
+  ).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Runners' })).toBeVisible();
+  await expect(page.getByText(/Next board in/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('acceptance #1: one run a day — reloading never offers a second run', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=once');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await playRun(page);
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: /CAUGHT|ESCAPED/ })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+});
+
+test('acceptance #9: on a 360px phone every tile is ≥ 44px and the grid fits without scrolling', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=sizes');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  const tiles = page.locator('[role=grid] button');
+  await expect(tiles).toHaveCount(49);
+  const boxes = await tiles.evaluateAll((els) =>
+    els.map((e) => e.getBoundingClientRect())
+  );
+  for (const b of boxes) {
+    expect(b.width).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.right).toBeLessThanOrEqual(360);
+  }
+  const bottom = Math.max(...boxes.map((b) => b.bottom));
+  expect(bottom).toBeLessThanOrEqual(740);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(360);
+});
+
+test('acceptance #11: prefers-reduced-motion turns the pulse and shake off', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/game.html?as=calm');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  const anim = await page
+    .locator('.tile-reachable')
+    .first()
+    .evaluate((e) => getComputedStyle(e).animationName);
+  expect(anim).toBe('none');
+});
+
+test('the inline splash fits a short feed card', async ({ page }) => {
+  for (const h of [320, 420]) {
+    await page.setViewportSize({ width: 360, height: h });
+    await page.goto('/splash.html?as=feed');
+    const btn = await page.getByRole('button', { name: /Play/ }).boundingBox();
+    expect(btn).not.toBeNull();
+    expect(btn!.y + btn!.height).toBeLessThanOrEqual(h);
+  }
+});
+
+test('comment my catch posts as the player, under the pinned prompt', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=sharer');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await playRun(page);
+  await page.getByRole('button', { name: 'Set yours →' }).click();
+  await page.locator('[role=grid] button:not([disabled])').first().click();
+  await page.getByRole('button', { name: 'Arm trap' }).click();
+  await page.getByRole('button', { name: 'Comment my catch' }).click();
+  await expect(page.getByRole('button', { name: 'Commented ✓' })).toBeVisible();
+  const comments = (await (
+    await page.request.get('/__dev/comments')
+  ).json()) as {
+    parent: string;
+    as: string;
+    text: string;
+  }[];
+  expect(comments.at(-1)).toMatchObject({ parent: 't1_pin0', as: 'sharer' });
+  expect(comments.at(-1)?.text).toMatch(/^My trap caught 0 today\.$/);
+});
+
+test("next day: yesterday's Reveal shows the heatmap and the traps", async ({
+  page,
+}) => {
+  await seed(page, 15);
+  await page.goto('/game.html?as=revealer');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await playRun(page);
+  await page.getByRole('button', { name: 'Set yours →' }).click();
+  await page.locator('[role=grid] button:not([disabled])').first().click();
+  await page.getByRole('button', { name: 'Arm trap' }).click();
+  await page.request.post('/__dev/time?days=1');
+  await page.reload();
+  // New day: fresh board, streak carried in the top bar.
+  await expect(page.getByRole('button', { name: 'Start run' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await playRun(page);
+  await page.getByRole('button', { name: 'Set yours →' }).click();
+  await page.locator('[role=grid] button:not([disabled])').first().click();
+  await page.getByRole('button', { name: 'Arm trap' }).click();
+  await expect(page.getByLabel('Streak 2 days')).toBeVisible();
+  await page.getByRole('button', { name: "Yesterday's Reveal" }).click();
+  await expect(page.getByRole('heading', { name: 'REVEAL' })).toBeVisible();
+  await expect(page.getByText(/\d+ runs/)).toBeVisible();
+  const lit = await page
+    .locator('[role=grid] button[aria-label*="steps"]')
+    .count();
+  expect(lit).toBe(
+    49 - (await page.locator('[role=grid] button[aria-label*="wall"]').count())
+  );
+});
+
+test('logged-out visitors get a login prompt, not a broken game', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=');
+  await expect(page.getByText("Log in to run today's board.")).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+});
