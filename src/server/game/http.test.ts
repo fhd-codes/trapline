@@ -1,0 +1,388 @@
+import { test } from 'node:test';
+import { Hono } from 'hono';
+import assert from 'node:assert/strict';
+import { createApi } from './http.ts';
+import { MemoryStore } from './memoryStore.ts';
+import { K } from '../core/keys.ts';
+import { generateMap } from '../core/mapgen.ts';
+import { key, neighbours8, wallSet, type Pos } from '../core/grid.ts';
+import { legalTrapTiles } from '../core/rules.ts';
+import type {
+  ApiError,
+  LeaderboardResponse,
+  MoveResponse,
+  RevealResponse,
+  RunStartResponse,
+  RunView,
+  ShareResponse,
+  TodayResponse,
+} from '../../shared/api.ts';
+
+const DAY = '2026-12-05';
+const NOW = new Date(`${DAY}T12:00:00Z`);
+
+type Harness = ReturnType<typeof harness>;
+
+const harness = (now: Date = NOW) => {
+  const store = new MemoryStore();
+  let user: string | null = 'alice';
+  const comments: { parent: string; text: string; as: string }[] = [];
+  let commentFails = false;
+  const api = new Hono();
+  api.route(
+    '/api',
+    createApi({
+      store,
+      currentUser: async () => user,
+      postId: () => 't3_today',
+      commentAsUser: async (parent, text) => {
+        if (commentFails) throw new Error('user action denied');
+        comments.push({ parent, text, as: user ?? '?' });
+        return `t1_c${comments.length}`;
+      },
+      now: () => now,
+    })
+  );
+  const call = async <T>(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown
+  ) => {
+    const res = await api.request(path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: res.status, body: (await res.json()) as T };
+  };
+  return {
+    store,
+    comments,
+    as(u: string | null) {
+      user = u;
+    },
+    failComments() {
+      commentFails = true;
+    },
+    get: <T>(path: string) => call<T>('GET', path),
+    post: <T>(path: string, body?: unknown) =>
+      call<T>('POST', path, body ?? {}),
+  };
+};
+
+/** Server-side peek at a run's traps (tests only: the client never sees these). */
+const runTraps = (
+  h: Harness,
+  user: string
+): { id: string; x: number; y: number }[] =>
+  (
+    JSON.parse(h.store.strings.get(K.run(DAY, user))!) as {
+      traps: { id: string; x: number; y: number }[];
+    }
+  ).traps;
+
+/** BFS a step list from the start to `goal`, avoiding walls and `avoid` tiles. */
+const route = (goal: Pos, avoid: Set<string>): Pos[] => {
+  const m = generateMap(DAY);
+  const walls = wallSet(m);
+  const prev = new Map<string, Pos | null>([[key(m.start), null]]);
+  const q: Pos[] = [m.start];
+  while (q.length) {
+    const cur = q.shift()!;
+    if (key(cur) === key(goal)) {
+      const out: Pos[] = [];
+      for (let p: Pos | null = cur; p; p = prev.get(key(p)) ?? null)
+        out.unshift(p);
+      return out.slice(1);
+    }
+    for (const n of neighbours8(m, cur)) {
+      const k = key(n);
+      if (prev.has(k) || walls.has(k) || (avoid.has(k) && k !== key(goal)))
+        continue;
+      prev.set(k, cur);
+      q.push(n);
+    }
+  }
+  throw new Error('no route');
+};
+
+const finishRunByEscaping = async (h: Harness, user: string) => {
+  h.as(user);
+  await h.post('/api/run/start');
+  const m = generateMap(DAY);
+  const avoid = new Set(runTraps(h, user).map((t) => key([t.x, t.y])));
+  let last: MoveResponse | undefined;
+  for (const step of route(m.exit, avoid))
+    last = (await h.post<MoveResponse>('/api/run/move', { to: step })).body;
+  assert.equal(last?.status, 'escaped');
+};
+
+const RUN_KEYS = new Set(['status', 'path', 'dangers', 'score', 'killedBy']);
+
+test('logged-out players can look but not play', async () => {
+  const h = harness();
+  h.as(null);
+  const today = await h.get<TodayResponse>('/api/today');
+  assert.equal(today.status, 200);
+  assert.equal(today.body.user, null);
+  assert.equal((await h.post('/api/run/start')).status, 401);
+  assert.equal((await h.post('/api/trap', { x: 3, y: 3 })).status, 401);
+});
+
+test("acceptance #1: second run the same day is 409 and /today shows it's played", async () => {
+  const h = harness();
+  assert.equal((await h.post('/api/run/start')).status, 200);
+  const again = await h.post<ApiError>('/api/run/start');
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error, 'already_played');
+  const today = await h.get<TodayResponse>('/api/today');
+  assert.equal(today.body.me.played, true);
+  assert.equal(today.body.me.streak, 1);
+});
+
+test('acceptance #2: no unrevealed trap position reaches the client during a run', async () => {
+  const h = harness();
+  const start = await h.post<RunStartResponse>('/api/run/start');
+  const responses: unknown[] = [
+    start.body,
+    (await h.get<TodayResponse>('/api/today')).body,
+  ];
+  const m = generateMap(DAY);
+  const avoid = new Set(runTraps(h, 'alice').map((t) => key([t.x, t.y])));
+  for (const step of route(m.exit, avoid).slice(0, -1)) {
+    const r = await h.post<MoveResponse>('/api/run/move', { to: step });
+    assert.equal(r.body.status, 'alive');
+    responses.push(r.body);
+  }
+  const runs: RunView[] = [
+    start.body.run,
+    ...responses.slice(2).map((r) => (r as MoveResponse).run),
+  ];
+  for (const run of runs) {
+    for (const k of Object.keys(run))
+      assert.ok(RUN_KEYS.has(k), `unexpected run field ${k}`);
+    assert.equal(run.killedBy, undefined);
+  }
+  for (const r of responses) assert.ok(!JSON.stringify(r).includes('"traps"'));
+});
+
+test('moves: bad input is 400, jumps are 400, moving after the run ends is 409', async () => {
+  const h = harness();
+  assert.equal(
+    (await h.post('/api/run/move', { to: [1, 1] })).status,
+    404,
+    'no run yet'
+  );
+  await h.post('/api/run/start');
+  assert.equal((await h.post('/api/run/move', { to: 'x' })).status, 400);
+  const m = generateMap(DAY);
+  const jump = await h.post<ApiError>('/api/run/move', {
+    to: [m.start[0] + 2, m.start[1]],
+  });
+  assert.equal(jump.status, 400);
+  assert.equal(jump.body.error, 'not_adjacent');
+  // Finish alice's run, then try again.
+  const avoid = new Set(runTraps(h, 'alice').map((t) => key([t.x, t.y])));
+  for (const step of route(m.exit, avoid))
+    await h.post('/api/run/move', { to: step });
+  assert.equal((await h.post('/api/run/move', { to: m.start })).status, 409);
+});
+
+test('trap placement: run first, legal tiles only (#6), one per day, names filtered', async () => {
+  const h = harness();
+  const m = generateMap(DAY);
+  assert.equal(
+    (await h.post<ApiError>('/api/trap', { x: 3, y: 3 })).body.error,
+    'run_first'
+  );
+  await finishRunByEscaping(h, 'alice');
+  for (const [p, err] of [
+    [m.start, 'start'],
+    [m.exit, 'exit'],
+    [m.walls[0]!, 'wall'],
+    [[m.start[0] + 1, m.start[1]], 'near_start'],
+  ] as const) {
+    const r = await h.post<ApiError>('/api/trap', { x: p[0], y: p[1] });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.error, err);
+  }
+  const legal = legalTrapTiles(m)[0]!;
+  const rude = await h.post<ApiError>('/api/trap', {
+    x: legal[0],
+    y: legal[1],
+    name: 'sh1t pit',
+  });
+  assert.equal(rude.body.error, 'name_blocked');
+  assert.equal(
+    (
+      await h.post('/api/trap', {
+        x: legal[0],
+        y: legal[1],
+        name: 'Ankle Biter',
+      })
+    ).status,
+    200
+  );
+  assert.equal(
+    (await h.post<ApiError>('/api/trap', { x: legal[0], y: legal[1] })).status,
+    409
+  );
+});
+
+test("acceptance #4: B dies on A's trap → A's catches +1 and A sees +1 since you left", async () => {
+  const h = harness();
+  const m = generateMap(DAY);
+  await finishRunByEscaping(h, 'alice');
+  // A trap tile far from the start so the route has room.
+  const tile = legalTrapTiles(m).sort((a, b) => b[0] - a[0])[3]!;
+  await h.post('/api/trap', { x: tile[0], y: tile[1], name: 'Ankle Biter' });
+  h.as('alice');
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.trap?.newSinceSeen,
+    0
+  );
+
+  h.as('bob');
+  await h.post('/api/run/start');
+  const traps = runTraps(h, 'bob');
+  assert.ok(
+    traps.some((t) => t.id === 't:alice'),
+    "alice's trap is in bob's run"
+  );
+  const others = new Set(
+    traps.filter((t) => t.id !== 't:alice').map((t) => key([t.x, t.y]))
+  );
+  let last: MoveResponse | undefined;
+  for (const step of route(tile, others))
+    last = (await h.post<MoveResponse>('/api/run/move', { to: step })).body;
+  assert.equal(last?.status, 'dead');
+  if (last?.status !== 'dead') return;
+  assert.equal(last.trap.owner, 'alice');
+  assert.equal(last.trap.name, 'Ankle Biter');
+  assert.equal(last.trap.catches, 1);
+  assert.deepEqual(
+    [last.trap.x, last.trap.y],
+    tile,
+    'the death trap is revealed'
+  );
+
+  h.as('alice');
+  const today = await h.get<TodayResponse>('/api/today');
+  assert.equal(today.body.me.trap?.catches, 1);
+  assert.equal(today.body.me.trap?.draws, 1);
+  assert.equal(today.body.me.trap?.newSinceSeen, 1);
+  const again = await h.get<TodayResponse>('/api/today');
+  assert.equal(
+    again.body.me.trap?.newSinceSeen,
+    0,
+    'seen resets after viewing'
+  );
+
+  const lb = await h.get<LeaderboardResponse>('/api/leaderboard?board=trapper');
+  assert.equal(lb.body.top[0]?.user, 'alice');
+  assert.equal(lb.body.top[0]?.score, 200, '1 catch / max(1 draw, 5) × 1000');
+  assert.equal(lb.body.me?.rank, 1);
+});
+
+test("a runner's escape lands on the weekly runner board", async () => {
+  const h = harness();
+  await finishRunByEscaping(h, 'alice');
+  await finishRunByEscaping(h, 'bob');
+  const lb = await h.get<LeaderboardResponse>('/api/leaderboard?board=runner');
+  assert.equal(lb.body.week, '2026-W49');
+  assert.equal(lb.body.top.length, 2);
+  assert.ok(lb.body.top[0]!.score >= lb.body.top[1]!.score);
+  assert.equal((await h.get('/api/leaderboard?board=nope')).status, 400);
+});
+
+test('reveal: past days only, with heat, traps and top 3', async () => {
+  const h = harness();
+  await finishRunByEscaping(h, 'alice');
+  const m = generateMap(DAY);
+  const tile = legalTrapTiles(m)[5]!;
+  await h.post('/api/trap', { x: tile[0], y: tile[1] });
+  assert.equal(
+    (await h.get('/api/reveal/' + DAY)).status,
+    403,
+    'today stays hidden'
+  );
+  assert.equal((await h.get('/api/reveal/not-a-day')).status, 400);
+
+  const tomorrow = harness(new Date('2026-12-06T08:00:00Z'));
+  tomorrow.store.strings = h.store.strings;
+  tomorrow.store.hashes = h.store.hashes;
+  tomorrow.store.zsets = h.store.zsets;
+  const r = await tomorrow.get<RevealResponse>('/api/reveal/' + DAY);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.runs, 1);
+  assert.equal(r.body.heat[key(m.start)], 1);
+  assert.deepEqual(
+    r.body.traps.map((t) => [t.x, t.y]),
+    [tile]
+  );
+});
+
+test('acceptance #8: share-catch posts as the user, score-only replies to the pin', async () => {
+  const h = harness();
+  assert.equal(
+    (await h.post<ApiError>('/api/share-catch')).body.error,
+    'no_trap'
+  );
+  await finishRunByEscaping(h, 'alice');
+  const tile = legalTrapTiles(generateMap(DAY))[2]!;
+  await h.post('/api/trap', { x: tile[0], y: tile[1], name: 'The *Floor*' });
+
+  assert.equal(
+    (await h.post<ApiError>('/api/share-catch')).body.error,
+    'no_pinned_prompt'
+  );
+  await h.store.set(K.pin(DAY), 't1_pin');
+
+  const reply = await h.post<ShareResponse>('/api/share-catch');
+  assert.equal(reply.body.placement, 'reply');
+  assert.deepEqual(h.comments[0], {
+    parent: 't1_pin',
+    text: 'My trap "The \\*Floor\\*" caught 0 today.',
+    as: 'alice',
+  });
+
+  const top = await h.post<ShareResponse>('/api/share-catch', {
+    message: 'Come at me',
+  });
+  assert.equal(top.body.placement, 'top-level');
+  assert.equal(h.comments[1]?.parent, 't3_today');
+  assert.ok(h.comments[1]?.text.startsWith('Come at me\n\n'));
+});
+
+test('share-catch never falls back to the app account', async () => {
+  const h = harness();
+  await finishRunByEscaping(h, 'alice');
+  const tile = legalTrapTiles(generateMap(DAY))[2]!;
+  await h.post('/api/trap', { x: tile[0], y: tile[1] });
+  await h.store.set(K.pin(DAY), 't1_pin');
+  h.failComments();
+  const r = await h.post<ApiError>('/api/share-catch');
+  assert.equal(r.status, 502);
+  assert.equal(r.body.error, 'comment_failed');
+  assert.equal(h.comments.length, 0);
+});
+
+test('a start that crashed after the claim does not lock the player out', async () => {
+  const h = harness();
+  await h.store.hSetNX(K.runClaim(DAY), 'alice', '1');
+  assert.equal((await h.post('/api/run/start')).status, 200);
+  assert.equal((await h.post('/api/run/start')).status, 409);
+});
+
+test('tutorial flag persists', async () => {
+  const h = harness();
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.tutorialDone,
+    false
+  );
+  await h.post('/api/tutorial/done');
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.tutorialDone,
+    true
+  );
+});
