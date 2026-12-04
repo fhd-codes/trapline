@@ -68,6 +68,9 @@ export class MemoryStore implements Store {
     m.set(field, String(n));
     return n;
   }
+  async hLen(key: string) {
+    return this.hashes.get(key)?.size ?? 0;
+  }
   async zIncrBy(key: string, member: string, value: number) {
     const m = this.z(key);
     const n = (m.get(member) ?? 0) + value;

@@ -43,6 +43,8 @@ export type TodayResponse = {
   day: string;
   map: MapView;
   user: string | null;
+  /** Today, everyone: shown on the splash. */
+  stats: { runs: number; traps: number };
   me: {
     played: boolean;
     run: RunView | null;

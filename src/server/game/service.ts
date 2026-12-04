@@ -176,11 +176,17 @@ export class GameService {
   async today(user: string | null): Promise<TodayResponse> {
     const day = this.day();
     const map = mapView(generateMap(day));
+    const [runsRaw, trapCount] = await Promise.all([
+      this.store.get(K.runs(day)),
+      this.store.hLen(K.traps(day)),
+    ]);
+    const stats = { runs: Number(runsRaw ?? 0), traps: trapCount };
     if (!user) {
       return {
         day,
         map,
         user: null,
+        stats,
         me: {
           played: false,
           run: null,
@@ -201,6 +207,7 @@ export class GameService {
       day,
       map,
       user,
+      stats,
       me: {
         played: run !== null,
         run: run ? await this.runView(day, run) : null,
