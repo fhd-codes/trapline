@@ -8,7 +8,7 @@ import type {
 } from '../../shared/api';
 import { Grid } from '../components/Grid';
 import { PrimaryButton } from '../components/ui';
-import { api, errorCopy } from '../lib/api';
+import { api, ApiFailure, errorCopy } from '../lib/api';
 import { toast } from '../lib/platform';
 import { useReducedMotion } from '../lib/hooks';
 
@@ -17,10 +17,12 @@ type Props = {
   run: RunView | null;
   onStarted: (run: RunView) => void;
   onEnd: (run: RunView, caught: CaughtBy | null) => void;
+  /** 409: already ran today (e.g. in another tab). Acceptance #1: go Home. */
+  onAlreadyPlayed: () => void;
 };
 
 /** Pre-run board + the live run. The run only starts (and counts) on "Start run". */
-export const Run = ({ map, run, onStarted, onEnd }: Props) => {
+export const Run = ({ map, run, onStarted, onEnd, onAlreadyPlayed }: Props) => {
   const [busy, setBusy] = useState(false);
   const [local, setLocal] = useState<RunView | null>(run);
   const [phase, setPhase] = useState<'play' | 'shake' | 'dark'>('play');
@@ -34,6 +36,7 @@ export const Run = ({ map, run, onStarted, onEnd }: Props) => {
       onStarted(r.run);
     } catch (err) {
       toast(errorCopy(err));
+      if (err instanceof ApiFailure && err.status === 409) onAlreadyPlayed();
     } finally {
       setBusy(false);
     }

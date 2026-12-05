@@ -47,6 +47,8 @@ export const expand = (e: MouseEvent): void => {
       /* fall through */
     }
   }
+  // Outside Reddit only (local harness): navigateTo is for leaving the app,
+  // not for switching between our own entrypoints.
   window.location.href = `game.html${window.location.search}`;
 };
 

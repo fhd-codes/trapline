@@ -63,6 +63,31 @@ test('acceptance #1: one run a day — reloading never offers a second run', asy
   await expect(page.getByRole('button', { name: 'Start run' })).toHaveCount(0);
 });
 
+test('acceptance #1: a stale tab that taps Start run gets 409 and lands on Home', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=twotabs');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('button', { name: 'Start run' })).toBeVisible();
+
+  // Same player finishes today's run in another tab.
+  const other = await page.context().newPage();
+  await other.goto('/game.html?as=twotabs');
+  const skip = other.getByRole('button', { name: 'Skip' });
+  const start = other.getByRole('button', { name: 'Start run' });
+  await expect(skip.or(start)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await start.click();
+  await playRun(other);
+
+  // Back in the stale tab: the start is refused and the player is sent Home.
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Set your trap →' })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+});
+
 test('acceptance #9: on a 360px phone every tile is ≥ 44px and the grid fits without scrolling', async ({
   page,
 }) => {

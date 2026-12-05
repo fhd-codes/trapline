@@ -8,8 +8,12 @@ export const K = {
   trapStats: (day: string) => `trapStats:${day}`,
   /** hash username → trapId (one trap per user per day, hSetNX) */
   trapByUser: (day: string) => `trapByUser:${day}`,
-  /** hash username → '1' (one run per user per day, hSetNX) */
+  /** hash username → claim time in ms (one run per user per day, hSetNX) */
   runClaim: (day: string) => `runClaim:${day}`,
+  /** hash day → random secret seed for that day's house traps (hSetNX) */
+  houseSeed: () => 'houseSeed',
+  /** hash 'lock' → ms; held while today's post is being created */
+  dailyLock: (day: string) => `dailyLock:${day}`,
   run: (day: string, user: string) => `run:${day}:${user}`,
   heat: (day: string) => `heat:${day}`,
   runs: (day: string) => `runs:${day}`,

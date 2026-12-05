@@ -41,7 +41,7 @@ export const OwnerChip = ({ owner }: { owner: string }) => (
 export const Stat = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="flex flex-col items-center min-w-14">
     <span className="text-xl font-extrabold">{value}</span>
-    <span className="text-[0.7rem] tracking-[0.06em] uppercase text-text-muted">
+    <span className="text-[0.75rem] tracking-[0.06em] uppercase text-text-muted">
       {label}
     </span>
   </div>

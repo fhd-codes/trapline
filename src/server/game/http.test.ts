@@ -7,6 +7,7 @@ import { K } from '../core/keys.ts';
 import { generateMap } from '../core/mapgen.ts';
 import { key, neighbours8, wallSet, type Pos } from '../core/grid.ts';
 import { legalTrapTiles } from '../core/rules.ts';
+import { HOUSE_OWNER } from '../core/sampling.ts';
 import type {
   ApiError,
   LeaderboardResponse,
@@ -317,10 +318,16 @@ test('reveal: past days only, with heat, traps and top 3', async () => {
   assert.equal(r.status, 200);
   assert.equal(r.body.runs, 1);
   assert.equal(r.body.heat[key(m.start)], 1);
+  const players = r.body.traps.filter((t) => t.owner !== HOUSE_OWNER);
   assert.deepEqual(
-    r.body.traps.map((t) => [t.x, t.y]),
+    players.map((t) => [t.x, t.y]),
     [tile]
   );
+  // Alice's run was filled by house traps: they show too, with their draws.
+  const house = r.body.traps.filter((t) => t.owner === HOUSE_OWNER);
+  assert.ok(house.length > 0, 'house traps are revealed');
+  for (const t of house) assert.equal(t.draws, 1);
+  assert.ok(r.body.top3.every((t) => t.owner !== HOUSE_OWNER));
 });
 
 test('acceptance #8: share-catch posts as the user, score-only replies to the pin', async () => {
@@ -372,6 +379,23 @@ test('a start that crashed after the claim does not lock the player out', async 
   const h = harness();
   await h.store.hSetNX(K.runClaim(DAY), 'alice', '1');
   assert.equal((await h.post('/api/run/start')).status, 200);
+  assert.equal((await h.post('/api/run/start')).status, 409);
+});
+
+test('a double tap on start samples one run and counts it once', async () => {
+  const h = harness();
+  const [a, b] = await Promise.all([
+    h.post('/api/run/start'),
+    h.post('/api/run/start'),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  assert.equal(await h.store.get(K.runs(DAY)), '1');
+});
+
+test('a fresh claim with no run yet (start in flight) is not retried', async () => {
+  const h = harness();
+  const now = NOW.getTime();
+  await h.store.hSetNX(K.runClaim(DAY), 'alice', String(now));
   assert.equal((await h.post('/api/run/start')).status, 409);
 });
 

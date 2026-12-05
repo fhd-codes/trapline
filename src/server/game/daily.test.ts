@@ -104,3 +104,17 @@ test('copy helpers', () => {
   );
   assert.ok(!promptText('2026-12-05', []).includes('deadliest'));
 });
+
+test('a failed post creation releases the lock so a retry can post', async () => {
+  const f = fakes(new Date('2026-12-05T00:00:03Z'));
+  const failing: DailyDeps = {
+    ...f.deps,
+    createPost: async () => {
+      throw new Error('reddit down');
+    },
+  };
+  await assert.rejects(runDaily(failing));
+  const retry = await runDaily(f.deps);
+  assert.equal(retry.created, true);
+  assert.equal(f.posts.length, 1);
+});

@@ -70,7 +70,8 @@ export const Splash = () => {
         </p>
       )}
       <button
-        className="min-h-12 px-8 rounded-md bg-primary text-on-primary font-semibold hover:bg-primary-pressed cursor-pointer active:scale-[0.98] transition-transform"
+        type="button"
+        className="min-h-12 px-8 rounded-md bg-primary text-on-primary font-semibold hover:bg-primary-pressed cursor-pointer active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         onClick={(e) => expand(e.nativeEvent)}
       >
         {played ? 'See your trap' : 'Play (1 min)'}
