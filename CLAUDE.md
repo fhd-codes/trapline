@@ -10,7 +10,7 @@ IDEA → VALIDATE → ⛔Gate 1 → BRAND & DESIGN SYSTEM → PLAN → BUILD →
 ## Status (2026-12-04)
 - Gate 1: GO on TRAPLINE (docs/decisions/0002-gate1-trapline.md).
 - Phase 3 Brand & design system: DONE (founder/brand.md, DESIGN.md).
-- Phase 4 Plan: DONE, approved 2026-12-04 (spec 0001, ADR 0003: procedural maps, share-catch as user). Next: Phase 5 Build.
+- Phase 4 Plan: DONE (ADR 0003). Phase 5 Build: code complete locally, PRs #1–#6 stacked (ADR 0004). Phase 6: local QA done. Next: founder merges PRs, devvit login + playtest on Reddit. Tracker: docs/STATUS.md.
 - Deadline: submit by 2026-12-08 12:00 PST (hard cutoff 6 PM PST).
 
 ## Design System

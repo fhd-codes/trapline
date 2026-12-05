@@ -1,6 +1,6 @@
 # TRAPLINE: status tracker
-The single place for what's done and what's pending. Newest updates at the top of each section.
-Deadline: **2026-12-08 18:00 PST** (target: submit by 12:00 PST).
+The single place for what's done and what's pending. Last updated 2026-12-05 (review fixes pushed to PRs #2–#6).
+Deadline: **2026-12-08 18:00 PST** (aim to submit by 12-08 12:00 PST).
 
 ## Phase tracker (my-ai-team)
 | # | Phase | Status |
@@ -9,36 +9,47 @@ Deadline: **2026-12-08 18:00 PST** (target: submit by 12:00 PST).
 | ⛔ | Gate 1 | ✅ GO (ADR 0002) |
 | 3 | Brand & design system | ✅ |
 | 4 | Plan | ✅ approved (ADR 0003) |
-| 5 | Build | 🟡 in progress |
-| 6 | Quality | ⬜ |
-| 7 | Ship (upload + playtest, NOT publish) | ⬜ |
-| 8 | Go to market (Devpost submission) | ⬜ |
+| 5 | Build | ✅ code complete locally (ADR 0004) · ⏳ runs on Reddit not yet verified |
+| 6 | Quality | 🟡 local QA done ([qa-report](05-quality/qa-report.md)) · ⏳ real-device playtest |
+| 7 | Ship (upload + playtest, **NOT publish**) | ⬜ needs founder login |
+| 8 | Go to market (Devpost) | 🟡 draft ready ([devpost-submission](07-marketing/devpost-submission.md)) |
+| ⛔ | Gate 2 | after the hackathon |
 
 ## Build steps (spec 0001)
-| # | Step | Branch / PR | Status |
+| # | Step | PR | Status |
 |---|---|---|---|
-| 1 | Scaffold + devvit.json | `chore/scaffold` #1 | ✅ code · ⏳ playtest sub needs founder |
-| 2 | Core rules, mapgen, sampling, scoring + tests | `feat/core-logic` #2 | ✅ |
-| 3 | Server routes + Redis | `feat/server-api` #3 | ✅ |
-| 5 | Scheduler: daily post, pinned prompt | `feat/daily-post` | ✅ |
-| 4 | Client: grid, run, death, trap | | ⬜ |
-| 6 | Home, since-you-left, reveal, leaderboards | | ⬜ |
-| 7 | Tutorial, motion, share-catch UI | | ⬜ |
-| 8 | Seed playtest, QA, Devpost video | | ⬜ |
+| 1 | Scaffold + devvit.json | [#1](https://github.com/fhd-codes/trapline/pull/1) | ✅ |
+| 2 | Map generator, rules, sampling, scoring + tests | [#2](https://github.com/fhd-codes/trapline/pull/2) | ✅ |
+| 3 | Server routes + Redis | [#3](https://github.com/fhd-codes/trapline/pull/3) | ✅ |
+| 5 | Daily post + pinned prompt (scheduler) | [#4](https://github.com/fhd-codes/trapline/pull/4) | ✅ |
+| 4, 6, 7 | Client: run, result, trap, home, reveal, boards, practice, share UI + e2e | [#5](https://github.com/fhd-codes/trapline/pull/5) | ✅ |
+| QA | Design/a11y/security review, README, docs | [#6](https://github.com/fhd-codes/trapline/pull/6) | ✅ |
+| 8 | Seed playtest, real-device QA, video | — | ⏳ founder |
 
-## Founder-only tasks (need your accounts)
-- [ ] Fix the GitHub billing lock so Actions CI runs
-- [ ] Merge PRs in order (#1 → #2 → #3 → …)
-- [ ] `npm run login` (devvit login)
-- [ ] Create the playtest subreddit; make it **public, < 200 members** (or install devvit-dev-bot)
-- [ ] `npm run dev` / `devvit upload`; check the inline splash and expanded game on iOS + Android
-- [ ] Seed 20+ playtesters' traps (friends, r/GameOnReddit, Discord)
-- [ ] Record a < 1 min video, upload publicly
-- [ ] Fill the Devpost form (draft: docs/07-marketing/devpost-submission.md)
-- [ ] Optional: developer feedback survey (Feedback award)
+**Tests:** 41 unit/route + 9 browser (Playwright) passing locally. Types, lint and build are clean. GitHub Actions is blocked by the account's billing lock.
+
+## Founder to-do, in order
+1. [ ] **Review and merge PRs #1 → #6 in order** (each is stacked on the previous one; merging retargets the next).
+2. [ ] Fix the GitHub billing lock so CI (unit + e2e jobs) runs.
+3. [ ] `npm install && npm run login` (devvit login).
+4. [ ] Create the playtest subreddit; **make it public with < 200 members** (or install `devvit-dev-bot`).
+5. [ ] `npm run dev` (devvit playtest), or `npx devvit upload` then install on the sub. If the name "trapline" is taken, change `name` in devvit.json.
+6. [ ] On the sub, use the mod menu item **"TRAPLINE: post today's board"**. Check the inline splash, the expanded game, Comment my catch (consent dialog), toasts, and the login prompt on **iOS + Android + desktop**.
+7. [ ] Acceptance #10: watch 3 new people, from first tap to first move in ≤ 15s.
+8. [ ] Seed 20+ real players' traps (friends, r/GameOnReddit, Devvit Discord) so judges meet real usernames.
+9. [ ] Record the < 1 min video (script in the Devpost draft) and upload it publicly.
+10. [ ] Fill in the Devpost form from `docs/07-marketing/devpost-submission.md` and submit by **12-08 12:00 PST**.
+11. [ ] Optional: the developer feedback survey (Feedback award).
+12. [ ] Never run `devvit publish` before judging ends.
+
+## Nice-to-have (only if time allows after the playtest)
+- [ ] App icon + the DESIGN.md logo mark (an "A" as a snare triangle).
+- [ ] Wordle-style spoiler-free share via `showShareSheet` on the result card.
+- [ ] Bigger name blocklist / Reddit's own safety checks for trap names.
+- [ ] Push-notification reminder (Devvit beta, needs approval; after the hackathon).
 
 ## Known limits / risks
-- Weekly trapper board can drift a few points when two catches land at the same moment.
+- Not yet run on Reddit: webview height, consent and toasts are untested on real devices. **Biggest remaining risk.**
+- Unapproved app: Comment my catch posts from the app account until Reddit approves the app (platform behaviour; the Devpost draft explains it).
+- The weekly trapper board can drift a few points when two catches land at the same moment.
 - The game plays the current UTC day even when an older post is opened.
-- Unapproved app: share-catch posts appear from the app account until Reddit approves the app (platform behaviour).
-- CI is not running (GitHub billing lock). All checks have run locally only.
