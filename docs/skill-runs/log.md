@@ -18,3 +18,4 @@ One line per skill run. Newest at the bottom.
 - 2026-12-04: Founder review of spec 0001: procedural maps, share-catch as user. ADR 0003. Spec approved. git init.
 - 2026-12-04: Phase 5 #1: scaffolded from reddit/devvit-template-react; platform facts checked against the official docs; share-catch corrected to follow the score-comment policy (no app fallback). Repo: github.com/fhd-codes/trapline
 - 2026-12-04: Phase 5 #2: core logic + 20 unit tests. Map generator changed to wall segments after the first version made 95% trivial maps.
+- 2026-12-04: Phase 5 #3: server routes + Redis service, 12 route tests (32 total). Spec data model updated (trapStats, runClaim, no map cache).

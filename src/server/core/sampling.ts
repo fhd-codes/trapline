@@ -15,7 +15,8 @@ export type SampledTrap = { id: string; x: number; y: number; house: boolean };
 
 /** House trap ids look like `house:x,y`. Owner shown as "the Dungeon". */
 export const HOUSE_OWNER = 'the Dungeon';
-export const houseId = (p: Pos): string => `house:${p[0]},${p[1]}`;
+export const HOUSE_PREFIX = 'house:';
+export const houseId = (p: Pos): string => `${HOUSE_PREFIX}${p[0]},${p[1]}`;
 
 const median = (xs: number[]): number => {
   if (xs.length === 0) return 0;
