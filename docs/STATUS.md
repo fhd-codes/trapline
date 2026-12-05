@@ -1,5 +1,5 @@
 # TRAPLINE: status tracker
-The single place for what's done and what's pending. Last updated 2026-12-04 (overnight build).
+The single place for what's done and what's pending. Last updated 2026-12-05 (review fixes pushed to PRs #2–#6).
 Deadline: **2026-12-08 18:00 PST** (aim to submit by 12-08 12:00 PST).
 
 ## Phase tracker (my-ai-team)
@@ -26,7 +26,7 @@ Deadline: **2026-12-08 18:00 PST** (aim to submit by 12-08 12:00 PST).
 | QA | Design/a11y/security review, README, docs | [#6](https://github.com/fhd-codes/trapline/pull/6) | ✅ |
 | 8 | Seed playtest, real-device QA, video | — | ⏳ founder |
 
-**Tests:** 37 unit/route + 8 browser (Playwright) passing locally. Types, lint and build are clean. GitHub Actions is blocked by the account's billing lock.
+**Tests:** 41 unit/route + 9 browser (Playwright) passing locally. Types, lint and build are clean. GitHub Actions is blocked by the account's billing lock.
 
 ## Founder to-do, in order
 1. [ ] **Review and merge PRs #1 → #6 in order** (each is stacked on the previous one; merging retargets the next).

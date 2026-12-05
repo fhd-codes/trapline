@@ -59,9 +59,9 @@ tests/e2e/         Playwright browser tests
 ## Develop
 ```bash
 npm install
-npm run test:unit                      # 37 unit + route tests
+npm run test:unit                      # 41 unit + route tests
 npm run test:types && npm run lint
-npm run test:e2e                       # 8 browser tests on the local harness
+npm run test:e2e                       # 9 browser tests on the local harness
 
 npm run build && npm run dev:local     # play locally: http://localhost:5174/game.html?as=alice
 #   ?as=<name> switches player; POST /__dev/seed?n=30 adds bot players,
