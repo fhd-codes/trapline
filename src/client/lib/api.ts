@@ -21,6 +21,14 @@ export class ApiFailure extends Error {
   }
 }
 
+const errorCode = (body: unknown): ApiError['error'] =>
+  typeof body === 'object' &&
+  body !== null &&
+  'error' in body &&
+  typeof body.error === 'string'
+    ? body.error
+    : 'network';
+
 const call = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const res = await fetch(path, {
     ...init,
@@ -28,9 +36,10 @@ const call = async <T>(path: string, init?: RequestInit): Promise<T> => {
   });
   const body: unknown = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = body as Partial<ApiError>;
-    throw new ApiFailure(res.status, err.error ?? 'network');
+    throw new ApiFailure(res.status, errorCode(body));
   }
+  // The one trusted boundary: response shapes are the shared contract in
+  // src/shared/api.ts, produced by our own server (no runtime decoder).
   return body as T;
 };
 

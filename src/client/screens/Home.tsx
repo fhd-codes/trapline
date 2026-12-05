@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react';
-import type { MyTrap, RunView } from '../../shared/api';
+import { SHARE_MESSAGE_MAX, type MyTrap, type RunView } from '../../shared/api';
 import { GhostButton, PrimaryButton } from '../components/ui';
 import { Leaderboard } from './Leaderboard';
 import { api, errorCopy } from '../lib/api';
@@ -82,7 +82,7 @@ export const Home = ({ user, trap, run, onSetTrap, onReveal }: Props) => {
             </span>
             <input
               value={msg}
-              maxLength={200}
+              maxLength={SHARE_MESSAGE_MAX}
               onChange={(e) => setMsg(e.target.value)}
               placeholder="Come at me."
               className="min-h-11 rounded-md bg-surface border border-tile-edge px-3 text-text placeholder:text-text-muted focus:outline-2 focus:outline-primary"

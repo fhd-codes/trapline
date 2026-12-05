@@ -52,6 +52,8 @@ export const App = () => {
     }
   }, []);
 
+  // Same as load(), inlined: the hooks lint forbids a setState-calling
+  // callback inside an effect.
   useEffect(() => {
     api
       .today()
@@ -106,6 +108,7 @@ export const App = () => {
             me: { ...today.me, run: r, streak: Math.max(1, today.me.streak) },
           })
         }
+        onAlreadyPlayed={() => void load('home')}
         onEnd={(r, c) => {
           setFinished(r);
           setCaught(c);

@@ -164,7 +164,8 @@ test('acceptance #2: no unrevealed trap position reaches the client during a run
       assert.ok(RUN_KEYS.has(k), `unexpected run field ${k}`);
     assert.equal(run.killedBy, undefined);
   }
-  for (const r of responses) assert.ok(!JSON.stringify(r).includes('"traps":['));
+  for (const r of responses)
+    assert.ok(!JSON.stringify(r).includes('"traps":['));
 });
 
 test('moves: bad input is 400, jumps are 400, moving after the run ends is 409', async () => {
