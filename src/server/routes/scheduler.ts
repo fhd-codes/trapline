@@ -1,11 +1,20 @@
 import { Hono } from 'hono';
-import type { TaskRequest, TaskResponse } from '@devvit/web/server';
+import type { TaskResponse } from '@devvit/web/server';
+import { runDaily } from '../game/daily';
+import { dailyDeps } from '../reddit';
 
 export const scheduler = new Hono();
 
-// #5 fills this in: create today's post (idempotent), seed house traps, pin the prompt comment.
+/** Cron 0 0 * * * (UTC): today's post + pinned prompt. Idempotent. */
 scheduler.post('/daily', async (c) => {
-  await c.req.json<TaskRequest>();
-  console.log(`[scheduler] daily tick ${new Date().toISOString()}`);
-  return c.json<TaskResponse>({ status: 'ok' }, 200);
+  try {
+    const r = await runDaily(dailyDeps);
+    console.log(
+      `[scheduler] daily ${r.day}: post ${r.postId} created=${r.created} pin=${r.pinId}`
+    );
+    return c.json<TaskResponse>({ status: 'ok' }, 200);
+  } catch (err) {
+    console.error('[scheduler] daily failed', err);
+    return c.json<TaskResponse>({ status: 'error' }, 500);
+  }
 });

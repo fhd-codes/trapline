@@ -77,6 +77,7 @@ export type RevealResponse = {
   heat: Record<string, number>;
   traps: RevealTrap[];
   top3: RevealTrap[];
+  top5: RevealTrap[];
   runs: number;
 };
 

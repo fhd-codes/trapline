@@ -62,7 +62,7 @@ The map is not stored: `generateMap(day)` is pure, so the server rebuilds it on 
 | POST `/api/run/move` | `{to:[x,y]}` | `{status:'alive', danger:n, run}` or `{status:'dead', trap:{owner,name,catches}, run}` or `{status:'escaped', score, run}` · 400 if not adjacent/wall |
 | POST `/api/trap` | `{x,y,name?}` | `{trapId}` · 409 if one exists, 400 if on start/exit/within 1 of start/wall |
 | POST `/api/share-catch` | `{message?}` | `{commentId, placement}` runAs USER: reply to the pinned prompt (no message) or top level on today's post (with message) · 400 no trap · 409 no pinned prompt · 502 user comment failed (no app fallback) |
-| GET `/api/reveal/:day` | — | `{day, map, heat, traps, top3, runs}` · 403 for today or later, 400 bad day |
+| GET `/api/reveal/:day` | — | `{day, map, heat, traps, top3, top5, runs}` · 403 for today or later, 400 bad day |
 | POST `/api/tutorial/done` | — | `{ok}` |
 | GET `/api/leaderboard?board=runner|trapper` | — | top 20 + my rank |
 | POST `/internal/scheduler/daily` | (cron `0 0 * * *`) | creates today's post (idempotent), seeds house traps, creates + pins the prompt/top-5 comment (`pin:{day}` = commentId) |
