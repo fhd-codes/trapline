@@ -3,3 +3,5 @@ dist/
 .env*
 .DS_Store
 .gstack/tmp/
+test-results/
+playwright-report/

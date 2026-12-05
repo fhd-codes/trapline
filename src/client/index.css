@@ -2,6 +2,7 @@
 @import '@fontsource/bungee/400.css';
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/600.css';
+@import '@fontsource/inter/800.css';
 
 /* DESIGN.md tokens. Do not invent new colors; add them to DESIGN.md first. */
 @theme {
@@ -32,4 +33,125 @@ body {
   color: var(--color-text);
   font-family: var(--font-body);
   font-feature-settings: 'tnum';
+}
+
+/* ---------- motion (DESIGN.md "Motion") ---------- */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.tile-raised {
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+.tile-wall {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-background) 0 6px,
+    var(--color-tile-edge) 6px 7px
+  );
+}
+.tile-exit {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+.tile-place {
+  background-color: color-mix(
+    in srgb,
+    var(--color-accent) 14%,
+    var(--color-tile-hidden)
+  );
+}
+.tile-reachable {
+  animation: edge-pulse 1.4s var(--ease-move) infinite;
+}
+@keyframes edge-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1px var(--color-primary),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 3px var(--color-primary),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+  }
+}
+.lantern {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  box-shadow: 0 0 14px 4px
+    color-mix(in srgb, var(--color-primary) 45%, transparent);
+  animation: lantern-in 180ms var(--ease-move);
+  pointer-events: none;
+  top: 8%;
+  right: 8%;
+  width: 22%;
+}
+@keyframes lantern-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.tile-snap {
+  animation: snap 160ms var(--ease-out);
+}
+@keyframes snap {
+  from {
+    transform: scale(1.15);
+  }
+}
+.shake {
+  animation: shake 150ms linear;
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+.lights-out {
+  animation: lights-out 250ms var(--ease-out) forwards;
+}
+@keyframes lights-out {
+  to {
+    filter: brightness(0.15);
+  }
+}
+.rise {
+  animation: rise 300ms var(--ease-out) both;
+}
+@keyframes rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.fade-in {
+  animation: fade-in 300ms var(--ease-out) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-reachable,
+  .lantern,
+  .tile-snap,
+  .shake,
+  .rise {
+    animation: none !important;
+  }
+  .lights-out {
+    animation: none !important;
+    filter: brightness(0.25);
+    transition: filter 200ms linear;
+  }
 }
