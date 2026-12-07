@@ -1,0 +1,6 @@
+docs/
+founder/
+*.md
+.gstack/
+dist/
+package-lock.json
