@@ -20,3 +20,5 @@ One line per skill run. Newest at the bottom.
 - 2026-12-04: Phase 5 #2: core logic + 20 unit tests. Map generator changed to wall segments after the first version made 95% trivial maps.
 - 2026-12-04: Phase 5 #3: server routes + Redis service, 12 route tests (32 total). Spec data model updated (trapStats, runClaim, no map cache).
 - 2026-12-04: Hackathon rules fetched from Devpost directly (overview + official rules); compliance checklist in 01-validation/hackathon-rules.md. Tracker: docs/STATUS.md.
+- 2026-12-04 (overnight): Phase 5 client + /qa-style pass (local harness + Playwright, 8 e2e), design review vs DESIGN.md, security review → docs/05-quality/qa-report.md; Devpost draft; ADR 0004.
+- 2026-12-05: Review-fix pass down the PR stack (house seed secret, double-start race, daily-lock release, stale-tab 409, share limit). Merged #2→#6 and pushed; 41 unit + 9 e2e pass locally.

@@ -1,48 +1,83 @@
 # TRAPLINE
 
-**Run the board. Get caught by real players' traps. Set your own.**
+**Survive today's traps. Leave one for tomorrow's players.**
 
-TRAPLINE is a daily Reddit game built on [Devvit Web](https://developers.reddit.com/docs) for the Reddit Game of the Day Hackathon 2026.
-Each day there is a new 7×7 board. You cross it from start to exit while a number tells you how many traps are next to you. Those traps were set by other Redditors.
-After your run, you place one trap of your own, then come back to see how many players it caught. The next day, the **Reveal** heatmap shows where everyone stepped.
+TRAPLINE is a daily game that runs inside a Reddit post. It's built on [Devvit Web](https://developers.reddit.com/docs) for the Reddit Game of the Day Hackathon 2026.
+Every day there's one new 7×7 board, and every trap on it was set by another Redditor. You cross the board, then you set a trap of your own for the next players.
 
-## How a day works
+## How to play
 
-1. **Run:** tap neighbouring tiles. The number on each tile is how many traps touch it.
-2. **Die or escape:** step on a trap and you'll see who set it and how many players it has caught.
-3. **Trap:** put your one trap for the day on the board and give it a name if you want.
-4. **Come back:** see "+N since you left", climb the Runner and Trapper leaderboards, and keep your streak going.
-5. **Reveal:** the next day's post shows where all of Reddit walked.
+1. **Open today's post** and tap **Play (1 min)**. If it's your first time, a 3×3 practice board teaches the rules by tapping. There's nothing to read.
+2. **Start your run.** You begin on the glowing tile on the left. Tap any glowing neighbour (diagonals count) to step there. You get **one run a day**.
+3. **Read the numbers.** Each tile you stand on shows how many of this run's **6 traps** touch it (the 8 tiles around it):
+   - `0` (grey) means nothing is next to you.
+   - `1` (green), `2` (amber) and `3+` (red) mean that many traps are next to you.
+4. **Reach the EXIT** on the right to escape, or step on a trap and get **CAUGHT**. Either way, you see one result card:
+   - If you're caught, it names **who set the trap** (u/their-name), the trap's name, and how many players it has caught today.
+   - It also shows your score, steps and streak.
+5. **Set yours.** Tap any lit tile to place your one trap for the day, and give it a name if you want ("Pit of Regret"). From then on, other players' runs can draw your trap.
+6. **Come back later.** Your home screen shows how many players your trap caught, including **"+N since you left"**. You can also:
+   - Post a **Comment my catch** comment from your account. This is optional and you choose when.
+   - Open **Yesterday's Reveal**, a heatmap of where everyone stepped and which traps got them.
+   - Check the weekly **Runner** and **Trapper** leaderboards.
+7. **A new board arrives at 00:00 UTC.** Playing on consecutive days builds your streak.
 
-Every map is generated from the date, so everyone plays the same board each day and no two days are the same.
+### Scoring
+- **Run score:** 10 points per different tile you visit. Escaping adds +100, plus up to +40 for a short route (40 minus your moves).
+- **Trapper score:** your trap's catches ÷ max(times drawn, 5) × 1000. The floor of 5 stops one lucky catch from topping the board.
+- Both leaderboards are weekly and reset every ISO week.
+
+### Fair by design
+- **Every board can be finished.** The server only accepts a trap into your run if a trap-free route to the exit still exists.
+- **No trap ever touches the start tile.**
+- **Your own trap is never drawn into your own run.**
+- **Deadlier traps are drawn more often.** Each trap's weight is capped at 3× the median, so one trap can't dominate.
+- **A new player still faces 6 traps.** When few players have set traps, house traps ("the Dungeon") fill the gaps.
+- **Every map is generated from the date.** Everyone plays the same board that day, every day is different, and each map is checked to have a 7–10 move route and two separate paths.
+
+## How it uses Reddit
+- **Daily post:** a scheduled job posts each day's board at 00:00 UTC. It pins one comment that invites catch replies and lists yesterday's deadliest traps.
+- **Real usernames:** they appear on every trap that matters (on the death card, in the Reveal, and on the leaderboards).
+- **Comment my catch:** posts *as you* (`runAs: 'USER'`), only when you tap it. A score-only comment goes as a reply under the pinned comment. If you add your own message, it posts at the top level. This follows Reddit's [game score comment guidance](https://developers.reddit.com/docs/guides/best-practices/game-score-comments).
 
 ## Tech
+| Layer | Stack |
+|---|---|
+| Client | React 19, Tailwind 4, Vite. An inline splash in the feed, and the expanded game. |
+| Server | Hono on Devvit Web (serverless Node), Redis, scheduler |
+| Rules | Every rule runs on the server. The client never receives the positions of traps it hasn't hit. |
 
-| Layer  | Stack                                                                                             |
-| ------ | ------------------------------------------------------------------------------------------------- |
-| Client | React 19, Tailwind 4, Vite (inline splash + expanded game)                                        |
-| Server | Hono on Devvit Web (serverless Node), Redis, scheduler                                            |
-| Rules  | All game rules run on the server. The client never receives the positions of traps it hasn't hit. |
-
-## Develop
-
-```bash
-npm install
-npm run login        # devvit login
-npm run dev          # devvit playtest on your test subreddit
-npm run test:unit    # game logic tests
-npm run test:types && npm run lint
+```
+src/server/core/   pure game logic: map generator, rules, trap sampling, scoring (unit-tested)
+src/server/game/   game service on a Store interface, HTTP routes, daily job
+src/server/routes/ Devvit wiring (redis, reddit, scheduler, menu, triggers)
+src/client/        splash, practice, run, result, trap placement, home, reveal, leaderboards
+tools/dev-server.ts  local browser harness (not shipped)
+tests/e2e/         Playwright browser tests
 ```
 
-Requires Node 22.6+ (CI uses Node 24).
+## Develop
+```bash
+npm install
+npm run test:unit                      # 41 unit + route tests
+npm run test:types && npm run lint
+npm run test:e2e                       # 9 browser tests on the local harness
+
+npm run build && npm run dev:local     # play locally: http://localhost:5174/game.html?as=alice
+#   ?as=<name> switches player; POST /__dev/seed?n=30 adds bot players,
+#   POST /__dev/time?days=1 jumps to tomorrow, POST /__dev/reset clears everything
+
+npm run login                          # devvit login
+npm run dev                            # devvit playtest on your test subreddit
+```
+Needs Node 22.6 or later (CI uses Node 24). For the hackathon, the app is **uploaded and playtested, not published**.
 
 ## Docs
-
+- Status tracker: [docs/STATUS.md](docs/STATUS.md)
 - Spec: [docs/04-engineering/specs/0001-trapline-mvp.md](docs/04-engineering/specs/0001-trapline-mvp.md)
-- Design system: [DESIGN.md](DESIGN.md) · Brand voice: [founder/brand.md](founder/brand.md)
-- Decisions: [docs/decisions/](docs/decisions/)
-- Process: this project follows the [my-ai-team](https://github.com/fhd-codes/my-ai-team) playbook
+- QA report: [docs/05-quality/qa-report.md](docs/05-quality/qa-report.md)
+- Design system: [DESIGN.md](DESIGN.md). Brand voice: [founder/brand.md](founder/brand.md)
+- Decisions: [docs/decisions/](docs/decisions/). Hackathon compliance: [docs/01-validation/hackathon-rules.md](docs/01-validation/hackathon-rules.md)
 
 ## License
-
-BSD-3-Clause. Parts of the scaffold come from Reddit's `devvit-template-react`.
+BSD-3-Clause. Parts of the scaffold come from Reddit's `devvit-template-react`. The Bungee and Inter fonts are under the SIL Open Font License and are self-hosted.

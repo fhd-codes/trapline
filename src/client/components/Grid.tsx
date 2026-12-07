@@ -70,7 +70,7 @@ export const Grid = (p: GridProps) => {
       const tappable = reachable || legal;
 
       let cls =
-        'relative aspect-square rounded-sm flex items-center justify-center select-none transition-transform duration-[120ms] ';
+        'relative aspect-square rounded-sm flex items-center justify-center select-none transition-transform duration-[120ms] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ';
       let content: ReactNode = null;
       let desc: string;
 
