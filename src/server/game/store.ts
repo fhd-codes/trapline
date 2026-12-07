@@ -12,6 +12,7 @@ export type Store = {
   hSetNX(key: string, field: string, value: string): Promise<number>;
   hGetAll(key: string): Promise<Record<string, string>>;
   hIncrBy(key: string, field: string, value: number): Promise<number>;
+  hLen(key: string): Promise<number>;
   zIncrBy(key: string, member: string, value: number): Promise<number>;
   zScore(key: string, member: string): Promise<number | undefined>;
   zRank(key: string, member: string): Promise<number | undefined>;

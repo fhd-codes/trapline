@@ -12,6 +12,7 @@ import type {
   TodayResponse,
   TrapResponse,
 } from '../../shared/api.ts';
+import { SHARE_MESSAGE_MAX } from '../../shared/api.ts';
 import type { Store } from './store.ts';
 import {
   decode,
@@ -173,11 +174,17 @@ export class GameService {
   async today(user: string | null): Promise<TodayResponse> {
     const day = this.day();
     const map = mapView(generateMap(day));
+    const [runsRaw, trapCount] = await Promise.all([
+      this.store.get(K.runs(day)),
+      this.store.hLen(K.traps(day)),
+    ]);
+    const stats = { runs: Number(runsRaw ?? 0), traps: trapCount };
     if (!user) {
       return {
         day,
         map,
         user: null,
+        stats,
         me: {
           played: false,
           run: null,
@@ -198,6 +205,7 @@ export class GameService {
       day,
       map,
       user,
+      stats,
       me: {
         played: run !== null,
         run: run ? await this.runView(day, run) : null,
@@ -522,7 +530,7 @@ export class GameService {
       throw new GameError(400, 'bad_request');
     const trap = await this.myTrap(this.day(), user, false);
     if (!trap) throw new GameError(400, 'no_trap');
-    const msg = (message ?? '').trim().slice(0, 500);
+    const msg = (message ?? '').trim().slice(0, SHARE_MESSAGE_MAX);
     const line = trap.name
       ? `My trap "${escapeMd(trap.name)}" caught ${trap.catches} today.`
       : `My trap caught ${trap.catches} today.`;

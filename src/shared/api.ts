@@ -43,6 +43,8 @@ export type TodayResponse = {
   day: string;
   map: MapView;
   user: string | null;
+  /** Today, everyone: shown on the splash. */
+  stats: { runs: number; traps: number };
   me: {
     played: boolean;
     run: RunView | null;
@@ -58,6 +60,9 @@ export type MoveResponse =
   | { status: 'alive'; danger: number; run: RunView }
   | { status: 'dead'; trap: CaughtBy; run: RunView }
   | { status: 'escaped'; score: number; run: RunView };
+
+/** Share-catch message limit, enforced by the input and the server. */
+export const SHARE_MESSAGE_MAX = 200;
 
 export type TrapRequest = { x: number; y: number; name?: string };
 export type TrapResponse = { trapId: string };
