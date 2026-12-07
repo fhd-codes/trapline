@@ -12,6 +12,8 @@ export const K = {
   runClaim: (day: string) => `runClaim:${day}`,
   /** hash day → random secret seed for that day's house traps (hSetNX) */
   houseSeed: () => 'houseSeed',
+  /** hash 'lock' → ms; held while today's post is being created */
+  dailyLock: (day: string) => `dailyLock:${day}`,
   run: (day: string, user: string) => `run:${day}:${user}`,
   heat: (day: string) => `heat:${day}`,
   runs: (day: string) => `runs:${day}`,

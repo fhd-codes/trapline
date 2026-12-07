@@ -461,11 +461,11 @@ export class GameService {
       withStats(id, houseRecord(id))
     );
     const list = [...playerTraps, ...houseTraps];
-    // Top 3 is a shout-out to players, so the Dungeon stays out of it.
-    const top3 = [...playerTraps]
+    // Top 5 is a shout-out to players, so the Dungeon stays out of it.
+    const top5 = [...playerTraps]
       .filter((t) => t.catches > 0)
       .sort((a, b) => b.catches - a.catches || a.draws - b.draws)
-      .slice(0, 3);
+      .slice(0, 5);
     const heat = Object.fromEntries(
       Object.entries(heatRaw).map(([k, v]) => [k, Number(v)])
     );
@@ -474,7 +474,8 @@ export class GameService {
       map: mapView(generateMap(day)),
       heat,
       traps: list,
-      top3,
+      top3: top5.slice(0, 3),
+      top5,
       runs: Number(runs ?? 0),
     };
   }
