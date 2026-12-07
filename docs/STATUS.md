@@ -1,5 +1,5 @@
 # TRAPLINE: status tracker
-The single place for what's done and what's pending. Last updated 2026-12-05 (review fixes pushed to PRs #2–#6).
+The single place for what's done and what's pending. Last updated 2026-12-07 (PRs #1–#6 merged into main).
 Deadline: **2026-12-08 18:00 PST** (aim to submit by 12-08 12:00 PST).
 
 ## Phase tracker (my-ai-team)
@@ -29,7 +29,7 @@ Deadline: **2026-12-08 18:00 PST** (aim to submit by 12-08 12:00 PST).
 **Tests:** 41 unit/route + 9 browser (Playwright) passing locally. Types, lint and build are clean. GitHub Actions is blocked by the account's billing lock.
 
 ## Founder to-do, in order
-1. [ ] **Review and merge PRs #1 → #6 in order** (each is stacked on the previous one; merging retargets the next).
+1. [x] **Review and merge PRs #1 → #6 in order** (done 2026-12-07; all merged into main).
 2. [ ] Fix the GitHub billing lock so CI (unit + e2e jobs) runs.
 3. [ ] `npm install && npm run login` (devvit login).
 4. [ ] Create the playtest subreddit; **make it public with < 200 members** (or install `devvit-dev-bot`).
