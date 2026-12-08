@@ -374,6 +374,11 @@ test('sound toggle is remembered; trap sounds can be previewed and bought; the t
   expect(errors).toEqual([]);
 });
 
+test.afterEach(async ({ request }) => {
+  // The spin test fixes the dice; never let that leak into another test.
+  await request.post('/__dev/rand');
+});
+
 test('daily spin: the button nudges until used; a rare skin lands on the board', async ({
   page,
 }) => {
@@ -396,5 +401,4 @@ test('daily spin: the button nudges until used; a rare skin lands on the board',
     headers: { referer: page.url() },
   });
   expect(again.status()).toBe(409);
-  await page.request.post('/__dev/rand');
 });

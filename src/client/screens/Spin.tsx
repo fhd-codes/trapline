@@ -162,13 +162,16 @@ const Prize = ({ prize }: { prize: SpinPrize }) => {
 /**
  * The daily spin: one free spin per day. Most slices pay points, two are
  * empty, and one in fifty lends you a rare skin for a day or two.
+ *
+ * `onStatus` keeps the app in step: `fresh` is true only for a spin just
+ * made here (so a rare skin goes on), false for a status refresh.
  */
 export const Spin = ({
   onClose,
-  onSpun,
+  onStatus,
 }: {
   onClose: () => void;
-  onSpun: (r: SpinResponse) => void;
+  onStatus: (r: SpinResponse, fresh: boolean) => void;
 }) => {
   const reduced = useReducedMotion();
   const [data, setData] = useState<SpinResponse | null>(null);
@@ -178,27 +181,51 @@ export const Spin = ({
   const [revealed, setRevealed] = useState(false);
   const [, tick] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const report = useRef(onStatus);
+  const latest = useRef<SpinResponse | null>(null);
+  // A spin the server has paid but the wheel hasn't shown yet.
+  const unshown = useRef<SpinResponse | null>(null);
+  useEffect(() => {
+    report.current = onStatus;
+  });
+
+  const show = (d: SpinResponse) => {
+    latest.current = d;
+    setData(d);
+    // Already spun: rest the wheel on today's slice. A new day: fresh wheel.
+    if (d.slice !== null) {
+      setAngle(-d.slice * SLICE);
+      setRevealed(true);
+    } else setRevealed(false);
+    report.current(d, false);
+  };
+  const showRef = useRef(show);
+  useEffect(() => {
+    showRef.current = show;
+  });
 
   useEffect(() => {
     let live = true;
-    api
-      .spinStatus()
-      .then((d) => {
-        if (!live) return;
-        setData(d);
-        // Already spun: rest the wheel on today's slice.
-        if (d.slice !== null) {
-          setAngle(-d.slice * SLICE);
-          setRevealed(true);
-        }
-      })
-      .catch(() => live && setFailed(true));
-    const clock = setInterval(() => tick((n) => n + 1), 30_000);
+    const refresh = () =>
+      api
+        .spinStatus()
+        .then((d) => live && showRef.current(d))
+        .catch(() => live && setFailed(true));
+    void refresh();
+    const clock = setInterval(() => {
+      tick((n) => n + 1);
+      // Past midnight UTC: a new spin is waiting.
+      const d = latest.current;
+      if (d && !d.ready && !unshown.current && Date.now() >= d.nextAt)
+        void refresh();
+    }, 30_000);
     const pending = timers.current;
     return () => {
       live = false;
       clearInterval(clock);
       pending.forEach(clearTimeout);
+      // Closed mid-spin: the prize still counts, so tell the app now.
+      if (unshown.current) report.current(unshown.current, true);
     };
   }, []);
 
@@ -211,8 +238,15 @@ export const Spin = ({
     } catch (err) {
       toast(errorCopy(err));
       setSpinning(false);
+      // Spun in another tab, say: show what that spin gave.
+      void api
+        .spinStatus()
+        .then((d) => showRef.current(d))
+        .catch(() => undefined);
       return;
     }
+    unshown.current = res;
+    latest.current = res;
     const slice = res.slice ?? 0;
     // Land inside the slice, never on a line, after five full turns.
     const jitter = (Math.random() - 0.5) * SLICE * 0.6;
@@ -229,12 +263,13 @@ export const Spin = ({
     }
     timers.current.push(
       setTimeout(() => {
+        unshown.current = null;
         setData(res);
         setSpinning(false);
         setRevealed(true);
         if (res.prize?.kind === 'empty') sfxEmpty();
         else sfxWin(res.prize?.kind === 'rare');
-        onSpun(res);
+        report.current(res, true);
       }, ms)
     );
   };

@@ -24,6 +24,12 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<ItemKind>('skin');
   const [fresh, setFresh] = useState<string | null>(null);
+  // Rare loans end on a clock: re-check every 30s so an ended one locks.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -67,7 +73,20 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
     playTrapSound(id);
   };
 
-  const items = (data?.items ?? []).filter((i) => i.kind === tab);
+  const items = (data?.items ?? [])
+    .filter((i) => i.kind === tab)
+    .map((i) =>
+      i.rare && i.owned && (i.until ?? 0) <= now
+        ? {
+            id: i.id,
+            kind: i.kind,
+            name: i.name,
+            price: i.price,
+            owned: false,
+            rare: true,
+          }
+        : i
+    );
   const equippedOf = (i: ShopItem) =>
     i.kind === 'skin' ? data?.equipped === i.id : data?.equippedSound === i.id;
 

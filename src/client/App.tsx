@@ -71,14 +71,14 @@ export const App = () => {
   };
   const closePanel = () => {
     setPanel(null);
-    // Points, skin and spin state may have changed: refresh quietly. A live
-    // run or the practice board keeps its state; other screens re-mount so
-    // a new skin shows on the leaderboard too.
+    // Points, skin and spin state may have changed: refresh quietly.
     void api
       .today()
       .then((t) => {
         setToday(t);
-        if (view !== 'run' && view !== 'tutorial') setEpoch((e) => e + 1);
+        // Only Home re-mounts (its leaderboard shows skins); every other
+        // screen keeps its state: a live run, a half-placed trap, practice.
+        if (view === 'home') setEpoch((e) => e + 1);
       })
       .catch(() => undefined);
   };
@@ -110,6 +110,27 @@ export const App = () => {
         setView('error');
       });
   }, []);
+
+  // A spin used up today comes back at midnight UTC: check once a minute
+  // after the day turns, so the Spin button starts nudging without a reload.
+  const spunDay = today && !today.me.spinReady ? today.day : null;
+  useEffect(() => {
+    if (!spunDay) return;
+    const nextAt = Date.parse(`${spunDay}T00:00:00Z`) + 86_400_000;
+    const timer = setInterval(() => {
+      if (Date.now() < nextAt) return;
+      void api
+        .spinStatus()
+        .then((r) => {
+          if (r.ready)
+            setToday((t) =>
+              t ? { ...t, me: { ...t.me, spinReady: true } } : t
+            );
+        })
+        .catch(() => undefined);
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [spunDay]);
 
   const run = finished ?? today?.me.run ?? null;
   const caughtBy = caught ?? today?.me.run?.killedBy ?? null;
@@ -228,16 +249,19 @@ export const App = () => {
       {!help && panel === 'spin' && (
         <Spin
           onClose={closePanel}
-          onSpun={(r) =>
+          onStatus={(r, fresh) =>
             setToday((t) =>
               t
                 ? {
                     ...t,
                     me: {
                       ...t.me,
-                      spinReady: false,
+                      spinReady: r.ready,
                       points: r.points,
-                      skin: r.prize?.kind === 'rare' ? r.prize.skin : t.me.skin,
+                      skin:
+                        fresh && r.prize?.kind === 'rare'
+                          ? r.prize.skin
+                          : t.me.skin,
                     },
                   }
                 : t
