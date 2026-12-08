@@ -10,7 +10,13 @@ const TRAP: Pos = [1, 0];
 const dangerAt = ([x, y]: Pos): number =>
   Math.max(Math.abs(x - TRAP[0]), Math.abs(y - TRAP[1])) === 1 ? 1 : 0;
 
-export const Tutorial = ({ onDone }: { onDone: () => void }) => {
+export const Tutorial = ({
+  onDone,
+  onHelp,
+}: {
+  onDone: () => void;
+  onHelp: () => void;
+}) => {
   const [path, setPath] = useState<Pos[]>([MAP.start]);
   const [state, setState] = useState<'play' | 'caught' | 'done'>('play');
 
@@ -31,7 +37,7 @@ export const Tutorial = ({ onDone }: { onDone: () => void }) => {
         ? 'Out. Real traps are next.'
         : path.length === 1
           ? 'The 1: one trap touches you.'
-          : 'Tap glowing tiles. Reach EXIT.';
+          : 'Tap glowing tiles. Diagonals count.';
 
   return (
     <section className="flex flex-col items-center gap-5 w-full fade-in">
@@ -64,12 +70,20 @@ export const Tutorial = ({ onDone }: { onDone: () => void }) => {
         <PrimaryButton onClick={onDone}>Play today's board</PrimaryButton>
       )}
       {state === 'play' && (
-        <button
-          className="text-sm text-text-muted underline cursor-pointer min-h-11"
-          onClick={onDone}
-        >
-          Skip
-        </button>
+        <div className="flex gap-6">
+          <button
+            className="text-sm text-text-muted underline cursor-pointer min-h-11"
+            onClick={onHelp}
+          >
+            How to play
+          </button>
+          <button
+            className="text-sm text-text-muted underline cursor-pointer min-h-11"
+            onClick={onDone}
+          >
+            Skip
+          </button>
+        </div>
       )}
     </section>
   );

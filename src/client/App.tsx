@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { CaughtBy, RunView, TodayResponse } from '../shared/api';
 import { TopBar, PrimaryButton } from './components/ui';
 import { Run } from './screens/Run';
@@ -7,6 +13,7 @@ import { TrapPlace } from './screens/TrapPlace';
 import { Home } from './screens/Home';
 import { Reveal } from './screens/Reveal';
 import { Tutorial } from './screens/Tutorial';
+import { HowTo } from './screens/HowTo';
 import { api, errorCopy } from './lib/api';
 import { askLogin, inReddit, onLocalToast } from './lib/platform';
 import { boardNumber, yesterday } from './lib/rules';
@@ -40,11 +47,23 @@ export const App = () => {
   const [err, setErr] = useState('');
   const [caught, setCaught] = useState<CaughtBy | null>(null);
   const [finished, setFinished] = useState<RunView | null>(null);
+  // How to play sits over the current screen, which stays mounted (a live run keeps its moves).
+  const [help, setHelp] = useState(false);
+  const helpOpener = useRef<HTMLElement | null>(null);
+  const openHelp = () => {
+    helpOpener.current = document.activeElement as HTMLElement | null;
+    setHelp(true);
+  };
+  const closeHelp = () => {
+    setHelp(false);
+    requestAnimationFrame(() => helpOpener.current?.focus());
+  };
 
   const load = useCallback(async (next?: View) => {
     try {
       const t = await api.today();
       setToday(t);
+      setHelp(false);
       setView(next ?? viewFor(t));
     } catch (e) {
       setErr(errorCopy(e));
@@ -86,11 +105,18 @@ export const App = () => {
         <h1 className="font-display text-4xl">TRAPLINE</h1>
         <p className="text-text-muted">Log in to run today's board.</p>
         <PrimaryButton onClick={askLogin}>Log in</PrimaryButton>
+        <button
+          className="text-sm text-text-muted underline cursor-pointer min-h-11"
+          onClick={openHelp}
+        >
+          How to play
+        </button>
       </div>
     );
   else if (today && view === 'tutorial')
     body = (
       <Tutorial
+        onHelp={openHelp}
         onDone={() => {
           void api.tutorialDone().catch(() => undefined);
           setView('run');
@@ -117,6 +143,8 @@ export const App = () => {
             .today()
             .then(setToday)
             .catch(() => undefined);
+          // A run that ends behind the help screen must not stay hidden.
+          setHelp(false);
           setView('result');
         }}
       />
@@ -153,9 +181,11 @@ export const App = () => {
           board={boardNumber(today.day)}
           streak={today.me.streak}
           trapCatches={today.me.trap ? today.me.trap.catches : null}
+          onHelp={openHelp}
         />
       )}
-      {body}
+      {help && <HowTo onClose={closeHelp} />}
+      <div className={help ? 'hidden' : 'contents'}>{body}</div>
       {!inReddit() && <LocalToast />}
     </main>
   );

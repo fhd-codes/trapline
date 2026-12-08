@@ -51,13 +51,14 @@ export const TopBar = (p: {
   board: number;
   streak: number;
   trapCatches: number | null;
+  onHelp: () => void;
 }) => (
   <header className="flex items-center justify-between w-full max-w-[420px] text-sm text-text-muted py-2">
     <span>
       <span className="font-display text-text text-base">TRAPLINE</span> #
       {p.board}
     </span>
-    <span className="flex gap-3">
+    <span className="flex items-center gap-3">
       <span aria-label={`Streak ${p.streak} days`}>
         Streak <b className="text-primary">{p.streak}</b>
       </span>
@@ -66,6 +67,16 @@ export const TopBar = (p: {
           Trap <b className="text-accent">{p.trapCatches}</b>
         </span>
       )}
+      <button
+        type="button"
+        onClick={p.onHelp}
+        aria-label="How to play"
+        className="group min-w-11 min-h-11 -my-2 -mr-2 flex items-center justify-center cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <span className="w-8 h-8 rounded-full border border-tile-edge text-text font-semibold flex items-center justify-center group-hover:border-primary">
+          ?
+        </span>
+      </button>
     </span>
   </header>
 );

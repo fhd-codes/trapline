@@ -196,3 +196,33 @@ test('logged-out visitors get a login prompt, not a broken game', async ({
   await expect(page.getByText("Log in to run today's board.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
 });
+
+test('How to play opens from practice and mid-run, and the run survives it', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=learner');
+  // The practice board's own link (the top bar has one too).
+  await page.getByRole('button', { name: 'How to play' }).last().click();
+  await expect(
+    page.getByRole('heading', { name: 'HOW TO PLAY' })
+  ).toBeVisible();
+  await expect(page.getByText('Two traps touch this tile.')).toBeVisible();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByRole('heading', { name: 'PRACTICE' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await page
+    .getByRole('button', { name: /tap to step/ })
+    .first()
+    .click();
+  await expect(page.getByText(/Steps 1 ·/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'HOW TO PLAY' })
+  ).toBeVisible();
+  await expect(page.getByRole('grid', { name: "Today's board" })).toBeHidden();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByText(/Steps 1 ·/)).toBeVisible();
+});

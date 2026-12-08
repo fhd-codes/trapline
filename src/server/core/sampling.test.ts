@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mulberry32 } from './prng.ts';
 import { generateMap, houseTrapTiles } from './mapgen.ts';
 import { addDays } from './dates.ts';
-import { key, pathExists } from './grid.ts';
+import { key, pathExists, shortestPath } from './grid.ts';
 import { legalTrapTiles, danger, TRAPS_PER_RUN } from './rules.ts';
 import { sampleTraps, trapWeights, type PoolTrap } from './sampling.ts';
 
@@ -37,6 +37,38 @@ test('acceptance #3: 1,000 runs per map, always a trap-free route and 6 traps', 
       assert.equal(tiles.size, picked.length, 'distinct tiles');
       assert.ok(pathExists(m, tiles), `${day} run ${r} unsolvable`);
       assert.equal(danger(m, m.start, tiles), 0, 'no trap touches the start');
+    }
+  }
+});
+
+test('worst case: every player traps the shortest route, runs still have a way out', () => {
+  for (let d = 0; d < 365; d++) {
+    const day = addDays('2026-12-01', d);
+    const m = generateMap(day);
+    const route = shortestPath(m)!.slice(1, -1);
+    // 200 players, all on the shortest route, all looking deadly (drawn first).
+    const pool: PoolTrap[] = Array.from({ length: 200 }, (_, i) => {
+      const p = route[i % route.length]!;
+      return {
+        id: `g${i}`,
+        owner: `g${i}`,
+        x: p[0],
+        y: p[1],
+        catches: 50,
+        draws: 50,
+      };
+    });
+    for (let r = 0; r < 10; r++) {
+      const picked = sampleTraps(
+        m,
+        pool,
+        houseTrapTiles(m, day),
+        'runner',
+        mulberry32(r)
+      );
+      const tiles = new Set(picked.map((t) => key([t.x, t.y])));
+      assert.equal(picked.length, TRAPS_PER_RUN, `${day} run ${r}`);
+      assert.ok(pathExists(m, tiles), `${day} run ${r} has no way out`);
     }
   }
 });
