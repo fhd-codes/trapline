@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { SpinPrize, SpinResponse, SpinSlice } from '../../shared/api';
 import { RARE_SKINS } from '../../shared/skins';
-import { SkinIcon } from '../components/SkinIcon';
+import { SkinGlyph, SkinIcon } from '../components/SkinIcon';
 import { GhostButton, PrimaryButton } from '../components/ui';
 import { api, errorCopy } from '../lib/api';
 import { toast } from '../lib/platform';
@@ -28,12 +28,37 @@ const at = (deg: number, r: number) => {
   return [100 + r * Math.sin(a), 100 - r * Math.cos(a)] as const;
 };
 
-/** Slow, smooth stop: fast at first, easing out over the whole spin. */
-const easeOut = (t: number) => 1 - (1 - t) ** 4;
+/**
+ * The spin's speed curve: cubic-bezier(0.3, 0, 0.08, 1). A short, soft
+ * wind-up (no instant jump to full speed), then a long glide to a stop.
+ */
+const bezier = (x1: number, y1: number, x2: number, y2: number) => {
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  const sx = (u: number) => ((ax * u + bx) * u + cx) * u;
+  const dx = (u: number) => (3 * ax * u + 2 * bx) * u + cx;
+  return (t: number) => {
+    let u = t;
+    for (let i = 0; i < 8; i++) {
+      const d = dx(u);
+      if (Math.abs(d) < 1e-6) break;
+      u -= (sx(u) - t) / d;
+    }
+    u = Math.min(1, Math.max(0, u));
+    return ((ay * u + by) * u + cy) * u;
+  };
+};
+const spinCurve = bezier(0.3, 0, 0.08, 1);
 
 const sliceFill = (s: SpinSlice, i: number) =>
   s.kind === 'rare'
-    ? 'url(#rare-slice)'
+    ? s.days === 2
+      ? 'url(#rare-slice-2)'
+      : 'url(#rare-slice)'
     : s.kind === 'empty'
       ? 'var(--color-background)'
       : s.amount >= 75
@@ -81,6 +106,10 @@ const Wheel = ({
               <stop offset="0" stopColor="#b57bff" />
               <stop offset="1" stopColor="#7af0ff" />
             </linearGradient>
+            <linearGradient id="rare-slice-2" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#ffc93d" />
+              <stop offset="1" stopColor="#ff7fbf" />
+            </linearGradient>
           </defs>
           <circle cx="100" cy="100" r="99" fill="var(--color-tile-edge)" />
           {wheel.map((slice, i) => {
@@ -99,21 +128,24 @@ const Wheel = ({
                 <g transform={`rotate(${i * S - 90} 100 100)`}>
                   {slice.kind === 'rare' ? (
                     <>
-                      <path
-                        transform="translate(170 100) rotate(90) translate(-7 -7) scale(.58)"
-                        d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"
-                        fill="#ffffff"
+                      {/* The character you'd win, upright to the rim, and its loan. */}
+                      <SkinGlyph
+                        skin={slice.skin}
+                        x={168}
+                        y={100}
+                        size={22}
+                        rotate={90}
                       />
                       <text
-                        x="160"
+                        x="153"
                         y="100"
                         textAnchor="end"
                         dominantBaseline="central"
-                        fontSize="9"
+                        fontSize="8.5"
                         fontWeight="800"
                         fill={ink}
                       >
-                        RARE
+                        {slice.days === 1 ? '1 DAY' : '2 DAYS'}
                       </text>
                     </>
                   ) : (
@@ -308,7 +340,7 @@ export const Spin = ({
     let finished = false;
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / SPIN_MS);
-      const a = from + (to - from) * easeOut(t);
+      const a = from + (to - from) * spinCurve(t);
       if (disc.current) disc.current.style.transform = `rotate(${a}deg)`;
       // u: degrees since the last peg passed the pointer.
       const u = (((a + S / 2) % S) + S) % S;
@@ -410,7 +442,7 @@ export const Spin = ({
         )}
       </div>
       <p className="text-xs text-text-muted text-center">
-        Up to 95 points. Rare skin (Phoenix, Crystal, Aurora): 1 in 50.
+        Up to 95 points. Characters: 1-day 1 in 50, 2-day 1 in 100.
       </p>
     </section>
   );

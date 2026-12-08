@@ -302,6 +302,13 @@ body {
     transform: rotate(0) scale(1);
   }
 }
+.notif-dot.notif-dot-sm {
+  top: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-width: 2px;
+}
 .notif-dot {
   position: absolute;
   top: -5px;

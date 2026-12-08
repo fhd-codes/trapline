@@ -19,6 +19,7 @@ type Props = {
 /** The single end-of-run card. "A real person got me" is the hero. */
 export const Result = ({ run, caught, streak, hasTrap, onNext }: Props) => {
   const dead = run.status === 'dead';
+  const left = run.status === 'ended';
   const owner = caught ? ownerLabel(caught.owner) : '';
   const typed = useTypeOn(owner, 300);
   const steps = Math.max(0, run.path.length - 1);
@@ -31,9 +32,9 @@ export const Result = ({ run, caught, streak, hasTrap, onNext }: Props) => {
       aria-live="polite"
     >
       <h2
-        className={`font-display text-4xl ${dead ? 'text-accent' : 'text-primary'}`}
+        className={`font-display text-4xl ${dead ? 'text-accent' : left ? 'text-text' : 'text-primary'}`}
       >
-        {dead ? 'CAUGHT' : 'ESCAPED'}
+        {dead ? 'CAUGHT' : left ? 'RUN ENDED' : 'ESCAPED'}
       </h2>
       {dead && caught ? (
         <>
@@ -61,6 +62,8 @@ export const Result = ({ run, caught, streak, hasTrap, onNext }: Props) => {
             </p>
           )}
         </>
+      ) : left ? (
+        <p className="text-lg">You walked out. Points banked.</p>
       ) : (
         <p className="text-lg">Six traps. None got you.</p>
       )}

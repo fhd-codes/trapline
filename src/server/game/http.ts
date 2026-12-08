@@ -12,6 +12,7 @@ import type {
   MarkResponse,
   ShopResponse,
   SpinResponse,
+  RunEndResponse,
 } from '../../shared/api.ts';
 import { GameError, GameService } from './service.ts';
 import type { Store } from './store.ts';
@@ -71,6 +72,12 @@ export const createApi = (deps: ApiDeps): Hono => {
       await game.move(await deps.currentUser(), isObj(body) ? body.to : null)
     );
   });
+
+  api.post('/run/end', async (c) =>
+    c.json<RunEndResponse>({
+      run: await game.endRun(await deps.currentUser()),
+    })
+  );
 
   api.post('/run/mark', async (c) => {
     const body = await readJson(c);

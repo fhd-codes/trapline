@@ -6,7 +6,12 @@ import {
   type ReactNode,
 } from 'react';
 import type { CaughtBy, RunView, TodayResponse } from '../shared/api';
-import { ActionBar, TopBar, PrimaryButton } from './components/ui';
+import {
+  ActionBar,
+  ConfirmLeave,
+  TopBar,
+  PrimaryButton,
+} from './components/ui';
 import { Run } from './screens/Run';
 import { Result } from './screens/Result';
 import { TrapPlace } from './screens/TrapPlace';
@@ -16,8 +21,8 @@ import { Tutorial } from './screens/Tutorial';
 import { HowTo } from './screens/HowTo';
 import { Shop } from './screens/Shop';
 import { Spin } from './screens/Spin';
-import { api, errorCopy } from './lib/api';
-import { askLogin, inReddit, onLocalToast } from './lib/platform';
+import { api, ApiFailure, errorCopy } from './lib/api';
+import { askLogin, inReddit, onLocalToast, toast } from './lib/platform';
 import { boardNumber, yesterday } from './lib/rules';
 import { viewFor, type View } from './lib/view';
 import { unlock } from './lib/sound';
@@ -69,6 +74,40 @@ export const App = () => {
     setHelp(false);
     setPanel(p);
   };
+  // During a live run, Spin and Shop end the run first (after a confirm).
+  const [leaving, setLeaving] = useState<'shop' | 'spin' | null>(null);
+  const [ending, setEnding] = useState(false);
+  const quickOpen = (p: 'shop' | 'spin') =>
+    view === 'run' ? setLeaving(p) : openPanel(p);
+  const leaveRun = async () => {
+    const target = leaving;
+    if (!target) return;
+    setEnding(true);
+    try {
+      const { run: ended } = await api.endRun();
+      setFinished(ended);
+      setCaught(null);
+      setView('result');
+      void api
+        .today()
+        .then(setToday)
+        .catch(() => undefined);
+    } catch (err) {
+      // No run yet, or it just finished on its own: nothing to end.
+      if (!(
+        err instanceof ApiFailure &&
+        (err.status === 404 || err.status === 409)
+      )) {
+        toast(errorCopy(err));
+        setEnding(false);
+        return;
+      }
+    }
+    setEnding(false);
+    setLeaving(null);
+    openPanel(target);
+  };
+
   const closePanel = () => {
     setPanel(null);
     // Points, skin and spin state may have changed: refresh quietly.
@@ -234,10 +273,27 @@ export const App = () => {
           streak={today.me.streak}
           trapCatches={today.me.trap ? today.me.trap.catches : null}
           onHelp={openHelp}
+          quick={
+            today.user && (view === 'tutorial' || view === 'run')
+              ? {
+                  spinReady: today.me.spinReady && panel !== 'spin',
+                  onSpin: () => quickOpen('spin'),
+                  onShop: () => quickOpen('shop'),
+                }
+              : null
+          }
         />
       )}
-      {/* Spin and Shop stay out of the way while you play: not on the
-          practice board, not during a run. */}
+      {leaving && (
+        <ConfirmLeave
+          target={leaving}
+          busy={ending}
+          onConfirm={() => void leaveRun()}
+          onCancel={() => setLeaving(null)}
+        />
+      )}
+      {/* The full Spin/Shop row: home and every screen but play. While you
+          play (practice, a run) they shrink to icons in the top bar. */}
       {today?.user &&
         view !== 'login' &&
         view !== 'tutorial' &&

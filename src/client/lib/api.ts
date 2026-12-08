@@ -12,6 +12,7 @@ import type {
   MarkResponse,
   ShopResponse,
   SpinResponse,
+  RunEndResponse,
   ItemId,
 } from '../../shared/api';
 
@@ -55,6 +56,7 @@ export const api = {
   startRun: () => post<RunStartResponse>('/api/run/start'),
   move: (to: Pos) => post<MoveResponse>('/api/run/move', { to }),
   mark: (at: Pos) => post<MarkResponse>('/api/run/mark', { at }),
+  endRun: () => post<RunEndResponse>('/api/run/end'),
   placeTrap: (x: number, y: number, name: string) =>
     post<TrapResponse>('/api/trap', { x, y, name }),
   tutorialDone: () => post<{ ok: true }>('/api/tutorial/done'),

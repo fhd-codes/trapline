@@ -120,7 +120,10 @@ export const itemPrice = (id: ItemId): number =>
 export const DAY_MS = 86_400_000;
 
 export type SpinSlice =
-  { kind: 'points'; amount: number } | { kind: 'empty' } | { kind: 'rare' };
+  | { kind: 'points'; amount: number }
+  | { kind: 'empty' }
+  /** A character to win: this rare skin, lent for this many days. */
+  | { kind: 'rare'; skin: RareSkinId; days: 1 | 2 };
 
 /**
  * A slice index for r in [0, 1), by weight. The server builds each day's

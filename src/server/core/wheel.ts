@@ -1,17 +1,18 @@
-import type { SpinSlice } from '../../shared/skins.ts';
+import { RARE_SKINS, type SpinSlice } from '../../shared/skins.ts';
 import { hashString, mulberry32, randInt, shuffle } from './prng.ts';
 
 /**
  * Today's spin wheel. Every UTC day gets its own layout from the date alone:
- * 16 slices, one rare skin, 4-6 empty, the rest points between 5 and 95
- * (always under 100). Bigger amounts are less likely.
+ * 16 slices; two characters to win (one lent for a day, one for two days);
+ * 4-6 empty; the rest points between 5 and 95 (always under 100). Bigger
+ * amounts and the longer loan are less likely.
  */
 export const WHEEL_SIZE = 16;
 export const MAX_SPIN_POINTS = 95;
 const AMOUNTS = [5, 10, 15, 20, 25, 30, 35, 40, 50, 60, 75, 95] as const;
 
-/** Chance out of 100 for the rare slice, and for all empty slices together. */
-export const RARE_WEIGHT = 2;
+/** Chance out of 100 for each character slice, and for all empties together. */
+export const RARE_WEIGHT = { 1: 2, 2: 1 } as const;
 export const EMPTY_WEIGHT = 30;
 
 export type WheelSlice = { slice: SpinSlice; weight: number };
@@ -19,13 +20,21 @@ export type WheelSlice = { slice: SpinSlice; weight: number };
 export const dailyWheel = (day: string): WheelSlice[] => {
   const rng = mulberry32(hashString(`wheel:${day}`));
   const empties = randInt(rng, 4, 6);
-  const amounts = shuffle(rng, AMOUNTS).slice(0, WHEEL_SIZE - 1 - empties);
+  const amounts = shuffle(rng, AMOUNTS).slice(0, WHEEL_SIZE - 2 - empties);
+  const [oneDay, twoDay] = shuffle(rng, RARE_SKINS);
   // Points share what's left, each in proportion to 1/amount.
   const inv = amounts.map((a) => 1 / a);
   const invSum = inv.reduce((s, x) => s + x, 0);
-  const pointsWeight = 100 - RARE_WEIGHT - EMPTY_WEIGHT;
+  const pointsWeight = 100 - RARE_WEIGHT[1] - RARE_WEIGHT[2] - EMPTY_WEIGHT;
   const slices: WheelSlice[] = [
-    { slice: { kind: 'rare' }, weight: RARE_WEIGHT },
+    {
+      slice: { kind: 'rare', skin: oneDay!.id, days: 1 },
+      weight: RARE_WEIGHT[1],
+    },
+    {
+      slice: { kind: 'rare', skin: twoDay!.id, days: 2 },
+      weight: RARE_WEIGHT[2],
+    },
     ...Array.from({ length: empties }, () => ({
       slice: { kind: 'empty' } as const,
       weight: EMPTY_WEIGHT / empties,

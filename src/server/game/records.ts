@@ -42,7 +42,7 @@ export const isPos = (v: unknown): v is Pos =>
   typeof v[1] === 'number';
 
 const isRunStatus = (v: unknown): v is RunStatus =>
-  v === 'active' || v === 'dead' || v === 'escaped';
+  v === 'active' || v === 'dead' || v === 'escaped' || v === 'ended';
 
 const isSampledTrap = (v: unknown): v is SampledTrap =>
   isObj(v) &&

@@ -149,7 +149,9 @@ export const Run = ({
                 : `${dangerNow} trap${dangerNow > 1 ? 's' : ''} touching you.`
             : local.status === 'dead'
               ? 'Caught.'
-              : 'Out!'}
+              : local.status === 'ended'
+                ? 'Run ended.'
+                : 'Out!'}
       </p>
       <div className="w-full max-w-[420px] flex items-center justify-between text-sm text-text-muted">
         <span>
