@@ -12,8 +12,16 @@ import type {
   TodayResponse,
   TrapResponse,
   MarkResponse,
+  ShopResponse,
+  SkinId,
 } from '../../shared/api.ts';
 import { SHARE_MESSAGE_MAX } from '../../shared/api.ts';
+import {
+  DEFAULT_SKIN,
+  isSkinId,
+  SKINS,
+  skinPrice,
+} from '../../shared/skins.ts';
 import type { Store } from './store.ts';
 import {
   decode,
@@ -207,6 +215,8 @@ export class GameService {
           trap: null,
           streak: 0,
           tutorialDone: false,
+          skin: DEFAULT_SKIN,
+          points: 0,
         },
       };
     }
@@ -228,6 +238,8 @@ export class GameService {
         trap: await this.myTrap(day, user, true),
         streak: streak ? streak.count : 0,
         tutorialDone: tut === '1',
+        skin: await this.skinOf(user),
+        points: await this.points(user),
       },
     };
   }
@@ -387,6 +399,7 @@ export class GameService {
       await Promise.all([
         this.bumpTrap(day, hit.id, 'catch'),
         this.store.zIncrBy(K.lbRunner(isoWeek(day)), user, run.score),
+        this.store.hIncrBy(K.wallet(), user, run.score),
       ]);
       const view = await this.runView(day, run);
       return { status: 'dead', trap: view.killedBy!, run: view };
@@ -396,7 +409,10 @@ export class GameService {
       run.score =
         runScore(run.path, true) + markScore(run.marks ?? [], run.traps).points;
       await this.store.set(K.run(day, user), JSON.stringify(run));
-      await this.store.zIncrBy(K.lbRunner(isoWeek(day)), user, run.score);
+      await Promise.all([
+        this.store.zIncrBy(K.lbRunner(isoWeek(day)), user, run.score),
+        this.store.hIncrBy(K.wallet(), user, run.score),
+      ]);
       return {
         status: 'escaped',
         score: run.score,
@@ -555,11 +571,14 @@ export class GameService {
       by: 'rank',
       reverse: true,
     });
-    const top = rows.map((r, i) => ({
-      rank: i + 1,
-      user: r.member,
-      score: r.score,
-    }));
+    const top = await Promise.all(
+      rows.map(async (r, i) => ({
+        rank: i + 1,
+        user: r.member,
+        score: r.score,
+        skin: await this.skinOf(r.member),
+      }))
+    );
     let me: LeaderboardResponse['me'] = null;
     if (user) {
       const [score, rank, card] = await Promise.all([
@@ -568,9 +587,76 @@ export class GameService {
         this.store.zCard(k),
       ]);
       if (score !== undefined && rank !== undefined)
-        me = { rank: card - rank, user, score };
+        me = { rank: card - rank, user, score, skin: await this.skinOf(user) };
     }
     return { board, week, top, me };
+  }
+
+  // ---------- shop ----------
+
+  private async points(user: string | null): Promise<number> {
+    if (!user) return 0;
+    return Number((await this.store.hGet(K.wallet(), user)) ?? 0);
+  }
+
+  private async skinOf(user: string | null): Promise<SkinId> {
+    if (!user) return DEFAULT_SKIN;
+    const s = await this.store.hGet(K.equipped(), user);
+    return isSkinId(s) ? s : DEFAULT_SKIN;
+  }
+
+  async shop(userIn: string | null): Promise<ShopResponse> {
+    const user = this.requireUser(userIn);
+    const [owned, points, equipped] = await Promise.all([
+      this.store.hGetAll(K.owned(user)),
+      this.points(user),
+      this.skinOf(user),
+    ]);
+    return {
+      points,
+      equipped,
+      items: SKINS.map((s) => ({
+        id: s.id,
+        name: s.name,
+        price: s.price,
+        owned: s.price === 0 || s.id in owned,
+      })),
+    };
+  }
+
+  /**
+   * Buy a skin with points. Points come off first (an atomic decrement), so
+   * two quick taps can never spend the same points twice; any failure after
+   * that refunds them.
+   */
+  async buySkin(userIn: string | null, id: unknown): Promise<ShopResponse> {
+    const user = this.requireUser(userIn);
+    if (!isSkinId(id)) throw new GameError(400, 'bad_skin');
+    const price = skinPrice(id);
+    if (price === 0 || (await this.store.hGet(K.owned(user), id)))
+      throw new GameError(409, 'owned');
+    const left = await this.store.hIncrBy(K.wallet(), user, -price);
+    if (left < 0) {
+      await this.store.hIncrBy(K.wallet(), user, price);
+      throw new GameError(400, 'not_enough_points');
+    }
+    const now = String(this.now().getTime());
+    if ((await this.store.hSetNX(K.owned(user), id, now)) === 0) {
+      await this.store.hIncrBy(K.wallet(), user, price);
+      throw new GameError(409, 'owned');
+    }
+    // Wear it straight away.
+    await this.store.hSet(K.equipped(), { [user]: id });
+    return this.shop(user);
+  }
+
+  async equipSkin(userIn: string | null, id: unknown): Promise<ShopResponse> {
+    const user = this.requireUser(userIn);
+    if (!isSkinId(id)) throw new GameError(400, 'bad_skin');
+    if (skinPrice(id) > 0 && !(await this.store.hGet(K.owned(user), id)))
+      throw new GameError(409, 'not_owned');
+    await this.store.hSet(K.equipped(), { [user]: id });
+    return this.shop(user);
   }
 
   // ---------- share-catch ----------

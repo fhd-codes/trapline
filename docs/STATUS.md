@@ -45,6 +45,7 @@ Deadline: **2026-12-08 18:00 PST** (aim to submit by 12-08 12:00 PST).
 ## Playtest changes (2026-12-08, local)
 - [PR #20](https://github.com/fhd-codes/trapline/pull/20): How to play screen, diagonal-moves hints, worst-case solvability test.
 - Branch `feat/marks-autostart` (ADR 0005): runs start on arrival, "6 traps hidden" counter, private trap marks (+20 / −10 / +50 all six).
+- Branch `feat/shop` (ADR 0006): points wallet from run scores, Shop with 6 token skins, skins on the board and leaderboards.
 - Blocker: the founder's Reddit account is suspended (appeal sent 12-07); upload needs a teammate's account or a successful appeal.
 
 ## Nice-to-have (only if time allows after the playtest)

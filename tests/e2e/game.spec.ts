@@ -246,3 +246,78 @@ test('the run starts on arrival, shows the trap count, and marks score at the en
   expect(['CAUGHT', 'ESCAPED']).toContain(outcome);
   await expect(page.getByText(/Marked \d of 6 traps right/)).toBeVisible();
 });
+
+test('shop: a finished run fills the wallet; skins can be bought and worn', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=shopper');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await playRun(page);
+  const score = Number(
+    (await page
+      .getByText('Score', { exact: true })
+      .locator('..')
+      .locator('span')
+      .first()
+      .textContent()) ?? 0
+  );
+  await page.getByRole('button', { name: 'Set yours →' }).click();
+  await page.locator('[role=grid] button:not([disabled])').first().click();
+  await page.getByRole('button', { name: 'Arm trap' }).click();
+
+  await page.getByRole('button', { name: /^Shop/ }).click();
+  await expect(page.getByRole('heading', { name: 'SHOP' })).toBeVisible();
+  await expect(page.getByText(`${score}`, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Wearing', exact: true })
+  ).toBeVisible();
+  if (score >= 150) {
+    await page.getByRole('button', { name: 'Buy' }).first().click();
+    await expect(
+      page.getByText(`${score - 150}`, { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Wear', exact: true })
+    ).toBeVisible(); // the lantern, now off
+  } else {
+    await expect(
+      page.getByRole('button', { name: `Need ${150 - score}` })
+    ).toBeDisabled();
+  }
+  await page.getByRole('button', { name: '← Back' }).click();
+  await expect(page.getByRole('tab', { name: 'Runners' })).toBeVisible();
+});
+
+test('a bought skin replaces the lantern on the board and shows on the leaderboard', async ({
+  page,
+}) => {
+  await page.request.post('/__dev/points?as=crowned&n=1500');
+  await page.goto('/game.html?as=crowned');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await playRun(page);
+  await page.getByRole('button', { name: 'Set yours →' }).click();
+  await page.locator('[role=grid] button:not([disabled])').first().click();
+  await page.getByRole('button', { name: 'Arm trap' }).click();
+  await page.getByRole('button', { name: /^Shop/ }).click();
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Crown' })
+    .getByRole('button', { name: 'Buy', exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: 'Crown' })
+      .getByRole('button', { name: 'Wearing' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: '← Back' }).click();
+  await expect(page.getByRole('img', { name: 'crown' })).toBeVisible();
+
+  // Next day: the token on the board is the crown glyph, not the round dot.
+  await page.request.post('/__dev/time?days=1');
+  await page.reload();
+  await expect(page.getByText('6 traps hidden')).toBeVisible();
+  const token = page.locator('.lantern').first();
+  await expect(token).toHaveClass(/lantern-skin/);
+  await expect(token).toHaveCSS('border-radius', '0px');
+});

@@ -29,6 +29,12 @@ Every day there's one new 7×7 board, and every trap on it was set by another Re
 - **Trapper score:** your trap's catches ÷ max(times drawn, 5) × 1000. The floor of 5 stops one lucky catch from topping the board.
 - Both leaderboards are weekly and reset every ISO week.
 
+### Shop
+- Every finished run's score (path + marks) is also added to your **points**, which you spend in the **Shop** (Home → Shop).
+- Points buy **token skins**: Lantern (free), Candle 150, Torch 300, Firefly 500, Moon 800, Crown 1,500. Your skin replaces the lantern on the board and sits next to your name on both leaderboards.
+- Spending never lowers your leaderboard score. Skins are cosmetic only and change nothing in play.
+- Skins are amber shapes, not colours: in the design system amber means "you", so every player stays readable at a glance.
+
 ### Fair by design
 - **Every board can be finished.** The server only accepts a trap into your run if a trap-free route to the exit still exists.
 - **No trap ever touches the start tile.**
@@ -68,6 +74,7 @@ npm run test:e2e                       # 9 browser tests on the local harness
 npm run build && npm run dev:local     # play locally: http://localhost:5174/game.html?as=alice
 #   ?as=<name> switches player; POST /__dev/seed?n=30 adds bot players,
 #   POST /__dev/time?days=1 jumps to tomorrow, POST /__dev/reset clears everything
+#   POST /__dev/points?as=alice&n=500 gives a player shop points
 
 npm run login                          # devvit login
 npm run dev                            # devvit playtest on your test subreddit

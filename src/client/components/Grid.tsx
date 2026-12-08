@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import type { MapView, Pos } from '../../shared/api';
+import type { MapView, Pos, SkinId } from '../../shared/api';
+import { SkinIcon } from './SkinIcon';
 import { dangerClass } from '../lib/rules';
 
 export type GridMode = 'run' | 'mark' | 'place' | 'reveal' | 'static';
@@ -17,6 +18,8 @@ export type GridProps = {
   /** Reveal: steps per tile and traps sized by catches. */
   heat?: Record<string, number>;
   traps?: { x: number; y: number; catches: number }[];
+  /** Your token's skin (the shop). Default: the lantern dot. */
+  skin?: SkinId;
   /** Your private marks (suspected traps) during a run. */
   marks?: Pos[];
   /** Your own trap, outlined (home/placement). */
@@ -179,7 +182,15 @@ export const Grid = (p: GridProps) => {
           onClick={() => tappable && p.onTap?.([x, y])}
         >
           {content}
-          {isCur && !isCaught && <span className="lantern" aria-hidden />}
+          {isCur &&
+            !isCaught &&
+            (p.skin && p.skin !== 'lantern' ? (
+              <span className="lantern lantern-skin" aria-hidden>
+                <SkinIcon skin={p.skin} className="w-full h-full" />
+              </span>
+            ) : (
+              <span className="lantern" aria-hidden />
+            ))}
         </button>
       );
     }

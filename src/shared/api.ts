@@ -1,4 +1,6 @@
 /** Wire types shared by client and server. Positions are [x, y]. */
+import type { SkinId } from './skins';
+export type { SkinId } from './skins';
 export type Pos = [number, number];
 
 export type MapView = {
@@ -59,6 +61,10 @@ export type TodayResponse = {
     trap: MyTrap | null;
     streak: number;
     tutorialDone: boolean;
+    /** Equipped token skin. */
+    skin: SkinId;
+    /** Spendable points: every finished run's score. Spending never touches the leaderboards. */
+    points: number;
   };
 };
 
@@ -95,7 +101,12 @@ export type RevealResponse = {
 };
 
 export type Board = 'runner' | 'trapper';
-export type LeaderboardRow = { rank: number; user: string; score: number };
+export type LeaderboardRow = {
+  rank: number;
+  user: string;
+  score: number;
+  skin: SkinId;
+};
 export type LeaderboardResponse = {
   board: Board;
   week: string;
@@ -107,6 +118,18 @@ export type ShareRequest = { message?: string };
 export type ShareResponse = {
   commentId: string;
   placement: 'reply' | 'top-level';
+};
+
+export type ShopItem = {
+  id: SkinId;
+  name: string;
+  price: number;
+  owned: boolean;
+};
+export type ShopResponse = {
+  points: number;
+  equipped: SkinId;
+  items: ShopItem[];
 };
 
 export type ApiError = { error: string; detail?: string };

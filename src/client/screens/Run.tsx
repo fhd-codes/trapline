@@ -5,6 +5,7 @@ import type {
   MoveResponse,
   Pos,
   RunView,
+  SkinId,
 } from '../../shared/api';
 import { Grid } from '../components/Grid';
 import { PrimaryButton } from '../components/ui';
@@ -15,6 +16,7 @@ import { TRAPS_PER_RUN } from '../lib/rules';
 
 type Props = {
   map: MapView;
+  skin: SkinId;
   run: RunView | null;
   onStarted: (run: RunView) => void;
   onEnd: (run: RunView, caught: CaughtBy | null) => void;
@@ -23,7 +25,14 @@ type Props = {
 };
 
 /** The live run. It starts (and counts) as soon as the board opens. */
-export const Run = ({ map, run, onStarted, onEnd, onAlreadyPlayed }: Props) => {
+export const Run = ({
+  map,
+  skin,
+  run,
+  onStarted,
+  onEnd,
+  onAlreadyPlayed,
+}: Props) => {
   const [busy, setBusy] = useState(false);
   const [local, setLocal] = useState<RunView | null>(run);
   const [phase, setPhase] = useState<'play' | 'shake' | 'dark'>('play');
@@ -143,6 +152,7 @@ export const Run = ({ map, run, onStarted, onEnd, onAlreadyPlayed }: Props) => {
         path={local?.path ?? [map.start]}
         dangers={local?.dangers ?? [0]}
         marks={marks}
+        skin={skin}
         caught={caught}
         busy={busy || !local}
         onTap={(p) => void (mode === 'mark' ? toggleMark(p) : step(p))}

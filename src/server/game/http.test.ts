@@ -9,6 +9,7 @@ import { key, neighbours8, wallSet, type Pos } from '../core/grid.ts';
 import { legalTrapTiles } from '../core/rules.ts';
 import { HOUSE_OWNER } from '../core/sampling.ts';
 import type {
+  ShopResponse,
   ApiError,
   MarkResponse,
   LeaderboardResponse,
@@ -513,4 +514,81 @@ test('marks score at the end: +20 right, -10 wrong, +50 for all six, never negat
     end = (await h.post<MoveResponse>('/api/run/move', { to: s })).body;
   assert.equal(end?.status, 'escaped');
   assert.deepEqual(end!.run.markResult, { right: 0, placed: 3, points: 0 });
+});
+
+test('shop: runs earn points, skins cost points, the leaderboard is untouched', async () => {
+  const h = harness();
+  const empty = await h.get<ShopResponse>('/api/shop');
+  assert.equal(empty.body.points, 0);
+  assert.equal(empty.body.equipped, 'lantern');
+  assert.ok(
+    empty.body.items.find((i) => i.id === 'lantern')!.owned,
+    'default is free'
+  );
+  assert.equal((await h.get('/api/shop')).status, 200);
+
+  const broke = await h.post<ApiError>('/api/shop/buy', { id: 'candle' });
+  assert.equal(broke.status, 400);
+  assert.equal(broke.body.error, 'not_enough_points');
+  assert.equal(
+    (await h.post<ApiError>('/api/shop/buy', { id: 'nope' })).status,
+    400
+  );
+  assert.equal(
+    (await h.post<ApiError>('/api/shop/buy', { id: 'lantern' })).status,
+    409
+  );
+  assert.equal(
+    (await h.post<ApiError>('/api/shop/equip', { id: 'moon' })).status,
+    409
+  );
+
+  // Earn points by finishing a run: the run's score lands in the wallet.
+  await finishRunByEscaping(h, 'alice');
+  const lbBefore = await h.get<LeaderboardResponse>(
+    '/api/leaderboard?board=runner'
+  );
+  const earned = (await h.get<ShopResponse>('/api/shop')).body.points;
+  assert.equal(earned, lbBefore.body.me!.score);
+  assert.ok(earned >= 150, `escape earns enough for a candle (${earned})`);
+
+  // Two quick taps: exactly one purchase, points spent once.
+  const [a, b] = await Promise.all([
+    h.post<ShopResponse>('/api/shop/buy', { id: 'candle' }),
+    h.post<ShopResponse>('/api/shop/buy', { id: 'candle' }),
+  ]);
+  // The loser is told it's owned or that the points are gone: never charged twice.
+  const statuses = [a.status, b.status].sort();
+  assert.equal(statuses[0], 200);
+  assert.ok([400, 409].includes(statuses[1]!), `second tap: ${statuses[1]}`);
+  const after = (await h.get<ShopResponse>('/api/shop')).body;
+  assert.equal(after.points, earned - 150);
+  assert.equal(after.equipped, 'candle', 'a purchase is worn straight away');
+  assert.ok(after.items.find((i) => i.id === 'candle')!.owned);
+
+  // Spending points never changes the weekly board.
+  const lbAfter = await h.get<LeaderboardResponse>(
+    '/api/leaderboard?board=runner'
+  );
+  assert.equal(lbAfter.body.me!.score, lbBefore.body.me!.score);
+  assert.equal(lbAfter.body.top[0]!.skin, 'candle');
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.skin,
+    'candle'
+  );
+
+  // Switch back to the free lantern and again to the owned candle.
+  assert.equal(
+    (await h.post<ShopResponse>('/api/shop/equip', { id: 'lantern' })).body
+      .equipped,
+    'lantern'
+  );
+  assert.equal(
+    (await h.post<ShopResponse>('/api/shop/equip', { id: 'candle' })).body
+      .equipped,
+    'candle'
+  );
+
+  h.as(null);
+  assert.equal((await h.get('/api/shop')).status, 401);
 });

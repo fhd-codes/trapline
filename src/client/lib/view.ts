@@ -9,7 +9,8 @@ export type View =
   | 'result'
   | 'place'
   | 'home'
-  | 'reveal';
+  | 'reveal'
+  | 'shop';
 
 /** Which screen today's state calls for. */
 export const viewFor = (t: TodayResponse): View => {
