@@ -312,9 +312,6 @@ body {
     transform: scale(1.25);
   }
 }
-.wheel {
-  transition: transform 4.2s cubic-bezier(0.12, 0.8, 0.18, 1);
-}
 .wheel-pointer {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
 }
@@ -352,8 +349,7 @@ body {
   .rise {
     animation: none !important;
   }
-  .token-track,
-  .wheel {
+  .token-track {
     transition: none;
   }
   .lights-out {

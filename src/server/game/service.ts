@@ -26,7 +26,6 @@ import {
   isRareSkinId,
   pickSlice,
   RARE_SKINS,
-  SPIN_WHEEL,
   isSkinId,
   isTrapSoundId,
   itemKind,
@@ -72,6 +71,7 @@ import {
 import { cleanTrapName } from '../core/names.ts';
 import { hashString, mulberry32 } from '../core/prng.ts';
 import { isoWeek } from '../core/dates.ts';
+import { dailyWheel } from '../core/wheel.ts';
 
 /** A failed request: the route turns it into an HTTP status + ApiError body. */
 export class GameError extends Error {
@@ -753,6 +753,7 @@ export class GameService {
     const rec = decode(raw, isSpinRecord);
     return {
       ready: !raw,
+      wheel: dailyWheel(this.day()).map((w) => w.slice),
       slice: rec?.slice ?? null,
       prize: rec?.prize ?? null,
       nextAt: this.nextSpinAt(),
@@ -768,8 +769,12 @@ export class GameService {
   async spin(userIn: string | null): Promise<SpinResponse> {
     const user = this.requireUser(userIn);
     const day = this.day();
-    const slice = pickSlice(this.rand());
-    const s = SPIN_WHEEL[slice]!.slice;
+    const wheel = dailyWheel(day);
+    const slice = pickSlice(
+      wheel.map((w) => w.weight),
+      this.rand()
+    );
+    const s = wheel[slice]!.slice;
     let prize: SpinPrize;
     if (s.kind === 'rare') {
       const pick = RARE_SKINS[Math.floor(this.rand() * RARE_SKINS.length)];

@@ -123,29 +123,17 @@ export type SpinSlice =
   { kind: 'points'; amount: number } | { kind: 'empty' } | { kind: 'rare' };
 
 /**
- * The wheel, clockwise from the top. Weights are out of 100: one spin in
- * three is empty, and a rare skin is one in fifty.
+ * A slice index for r in [0, 1), by weight. The server builds each day's
+ * wheel (src/server/core/wheel.ts) and sends its slices to the client.
  */
-export const SPIN_WHEEL: readonly { slice: SpinSlice; weight: number }[] = [
-  { slice: { kind: 'points', amount: 50 }, weight: 20 },
-  { slice: { kind: 'empty' }, weight: 16 },
-  { slice: { kind: 'points', amount: 100 }, weight: 14 },
-  { slice: { kind: 'points', amount: 25 }, weight: 20 },
-  { slice: { kind: 'rare' }, weight: 2 },
-  { slice: { kind: 'points', amount: 200 }, weight: 8 },
-  { slice: { kind: 'empty' }, weight: 16 },
-  { slice: { kind: 'points', amount: 500 }, weight: 4 },
-];
-
-/** A slice index for r in [0, 1), by weight. */
-export const pickSlice = (r: number): number => {
-  const total = SPIN_WHEEL.reduce((n, s) => n + s.weight, 0);
+export const pickSlice = (weights: readonly number[], r: number): number => {
+  const total = weights.reduce((n, w) => n + w, 0);
   let x = r * total;
-  for (let i = 0; i < SPIN_WHEEL.length; i++) {
-    x -= SPIN_WHEEL[i]!.weight;
+  for (let i = 0; i < weights.length; i++) {
+    x -= weights[i]!;
     if (x < 0) return i;
   }
-  return SPIN_WHEEL.length - 1;
+  return weights.length - 1;
 };
 
 /** Kept for callers that only deal in skins. */

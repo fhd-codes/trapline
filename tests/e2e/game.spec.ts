@@ -52,7 +52,7 @@ test('acceptance #1: one run a day — reloading never offers a second run', asy
   page,
 }) => {
   await page.goto('/game.html?as=once');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   await playRun(page);
   await page.reload();
   await expect(
@@ -71,11 +71,11 @@ test('acceptance #1: a stale tab that opens the board after the run gets 409 and
   // Same player finishes today's run in another tab.
   const other = await page.context().newPage();
   await other.goto('/game.html?as=twotabs');
-  await other.getByRole('button', { name: 'Skip' }).click();
+  await other.getByRole('button', { name: /real traps/ }).click();
   await playRun(other);
 
   // Back in the stale tab: the auto-start is refused and the player is sent Home.
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   await expect(
     page.getByRole('button', { name: 'Set your trap →' })
   ).toBeVisible();
@@ -86,7 +86,7 @@ test('acceptance #9: on a 360px phone every tile is ≥ 44px and the grid fits w
   page,
 }) => {
   await page.goto('/game.html?as=sizes');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   const tiles = page.locator('[role=grid] button');
   await expect(tiles).toHaveCount(49);
   const boxes = await tiles.evaluateAll((els) =>
@@ -109,7 +109,7 @@ test('acceptance #11: prefers-reduced-motion turns the pulse and shake off', asy
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/game.html?as=calm');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   const anim = await page
     .locator('.tile-reachable')
     .first()
@@ -131,7 +131,7 @@ test('comment my catch posts as the player, under the pinned prompt', async ({
   page,
 }) => {
   await page.goto('/game.html?as=sharer');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   await playRun(page);
   await page.getByRole('button', { name: 'Set yours →' }).click();
   await page.locator('[role=grid] button:not([disabled])').first().click();
@@ -154,7 +154,7 @@ test("next day: yesterday's Reveal shows the heatmap and the traps", async ({
 }) => {
   await seed(page, 15);
   await page.goto('/game.html?as=revealer');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   await playRun(page);
   await page.getByRole('button', { name: 'Set yours →' }).click();
   await page.locator('[role=grid] button:not([disabled])').first().click();
@@ -200,7 +200,7 @@ test('How to play opens from practice and mid-run, and the run survives it', asy
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByRole('heading', { name: 'PRACTICE' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   await page
     .getByRole('button', { name: /tap to step/ })
     .first()
@@ -220,7 +220,7 @@ test('the run starts on arrival, shows the trap count, and marks score at the en
   page,
 }) => {
   await page.goto('/game.html?as=marker');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   // No Start button: the run is live as soon as the board shows.
   await expect(page.getByText('6 traps hidden')).toBeVisible();
   await expect(page.getByText(/Steps 0 ·/)).toBeVisible();
@@ -251,7 +251,7 @@ test('shop: a finished run fills the wallet; skins can be bought and worn', asyn
   page,
 }) => {
   await page.goto('/game.html?as=shopper');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   await playRun(page);
   const score = Number(
     (await page
@@ -292,7 +292,7 @@ test('a bought skin replaces the lantern on the board and shows on the leaderboa
 }) => {
   await page.request.post('/__dev/points?as=crowned&n=1500');
   await page.goto('/game.html?as=crowned');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
   await playRun(page);
   await page.getByRole('button', { name: 'Set yours →' }).click();
   await page.locator('[role=grid] button:not([disabled])').first().click();
@@ -328,7 +328,7 @@ test('sound toggle is remembered; trap sounds can be previewed and bought; the t
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.request.post('/__dev/points?as=dj&n=1000');
   await page.goto('/game.html?as=dj');
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /real traps/ }).click();
 
   // The token is one element that moves with a transform transition.
   const track = page.locator('.token-track');
@@ -382,7 +382,7 @@ test.afterEach(async ({ request }) => {
 test('daily spin: the button nudges until used; a rare skin lands on the board', async ({
   page,
 }) => {
-  await page.request.post('/__dev/rand?v=0.71'); // the rare slice
+  await page.request.post('/__dev/rand?kind=rare');
   await page.goto('/game.html?as=spinner');
   const spinBtn = page.getByRole('button', { name: /^Daily spin/ });
   await expect(spinBtn).toHaveClass(/spin-ready/);
