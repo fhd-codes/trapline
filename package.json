@@ -13,7 +13,7 @@
     "prettier": "prettier --write .",
     "test:types": "tsc --build",
     "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"src/**/*.test.ts\"",
-    "dev:local": "node --experimental-strip-types --no-warnings tools/dev-server.ts",
+    "dev:local": "node --watch --experimental-strip-types --no-warnings tools/dev-server.ts",
     "test:e2e": "playwright test"
   },
   "engines": {

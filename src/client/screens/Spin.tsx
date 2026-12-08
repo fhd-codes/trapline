@@ -19,6 +19,10 @@ const CONTACT = 0.3;
 /** Landing spread either side of a slice's centre: always clear of CONTACT. */
 const LAND_JITTER = 0.5 - CONTACT - 0.05;
 
+/** A reply carries a wheel to draw (an older server sends none). */
+const hasWheel = (d: SpinResponse | null): d is SpinResponse =>
+  !!d && Array.isArray(d.wheel) && d.wheel.length > 0;
+
 const rareName = (id: string) =>
   RARE_SKINS.find((s) => s.id === id)?.name ?? id;
 
@@ -280,7 +284,9 @@ export const Spin = ({
     setData(d);
     // Already spun: rest the wheel on today's slice (or the top, if the
     // prize isn't on today's layout) and show the prize. A new day: reset.
-    setRest(d.slice !== null ? -d.slice * (360 / d.wheel.length) : 0);
+    setRest(
+      d.slice !== null && hasWheel(d) ? -d.slice * (360 / d.wheel.length) : 0
+    );
     setRevealed(d.prize !== null);
     report.current(d, false);
   };
@@ -394,6 +400,11 @@ export const Spin = ({
     }
     unshown.current = res;
     latest.current = res;
+    if (!hasWheel(res)) {
+      // Paid, but nothing to turn: show the prize straight away.
+      reveal(res, rest);
+      return;
+    }
     const S = 360 / res.wheel.length;
     const slice = res.slice ?? 0;
     // Land inside the slice, clear of the pegs' reach, after six full turns.
@@ -404,7 +415,10 @@ export const Spin = ({
     else turn(rest, to, S, () => reveal(res, to));
   };
 
-  const wheel = data?.wheel ?? [];
+  const wheel = hasWheel(data) ? data.wheel : [];
+  // No wheel in the reply (a failed load, or a server older than this
+  // page): say so, and never offer a spin onto a blank disc.
+  const broken = failed || (data !== null && wheel.length === 0);
 
   return (
     <section className="flex flex-col items-center gap-3 w-full max-w-[460px] screen-in">
@@ -417,8 +431,10 @@ export const Spin = ({
       <p className="text-text-muted text-sm -mt-2 self-start">
         One free spin a day. New wheel tomorrow.
       </p>
-      {failed ? (
-        <p className="text-text-muted">Couldn't load the wheel.</p>
+      {broken ? (
+        <p className="text-text-muted text-center py-10">
+          Couldn't load today's wheel. Reload to try again.
+        </p>
       ) : (
         <Wheel wheel={wheel} rest={rest} disc={disc} pointer={pointer} />
       )}
@@ -434,7 +450,8 @@ export const Spin = ({
             </p>
           </>
         ) : (
-          data?.ready && (
+          data?.ready &&
+          !broken && (
             <PrimaryButton onClick={() => void spin()} disabled={spinning}>
               {spinning ? 'Spinning…' : 'Spin'}
             </PrimaryButton>
