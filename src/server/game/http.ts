@@ -10,6 +10,7 @@ import type {
   TodayResponse,
   TrapResponse,
   MarkResponse,
+  ShopResponse,
 } from '../../shared/api.ts';
 import { GameError, GameService } from './service.ts';
 import type { Store } from './store.ts';
@@ -72,6 +73,27 @@ export const createApi = (deps: ApiDeps): Hono => {
     const body = await readJson(c);
     return c.json<MarkResponse>(
       await game.mark(await deps.currentUser(), isObj(body) ? body.at : null)
+    );
+  });
+
+  api.get('/shop', async (c) =>
+    c.json<ShopResponse>(await game.shop(await deps.currentUser()))
+  );
+
+  api.post('/shop/buy', async (c) => {
+    const body = await readJson(c);
+    return c.json<ShopResponse>(
+      await game.buySkin(await deps.currentUser(), isObj(body) ? body.id : null)
+    );
+  });
+
+  api.post('/shop/equip', async (c) => {
+    const body = await readJson(c);
+    return c.json<ShopResponse>(
+      await game.equipSkin(
+        await deps.currentUser(),
+        isObj(body) ? body.id : null
+      )
     );
   });
 

@@ -14,6 +14,7 @@ import { Home } from './screens/Home';
 import { Reveal } from './screens/Reveal';
 import { Tutorial } from './screens/Tutorial';
 import { HowTo } from './screens/HowTo';
+import { Shop } from './screens/Shop';
 import { api, errorCopy } from './lib/api';
 import { askLogin, inReddit, onLocalToast } from './lib/platform';
 import { boardNumber, yesterday } from './lib/rules';
@@ -127,6 +128,7 @@ export const App = () => {
     body = (
       <Run
         map={today.map}
+        skin={today.me.skin}
         run={today.me.run}
         onStarted={(r) =>
           setToday({
@@ -169,8 +171,12 @@ export const App = () => {
         run={run}
         onSetTrap={() => setView('place')}
         onReveal={() => setView('reveal')}
+        onShop={() => setView('shop')}
+        points={today.me.points}
       />
     );
+  else if (today && view === 'shop')
+    body = <Shop onBack={() => void load('home')} />;
   else if (today && view === 'reveal')
     body = <Reveal day={yesterday(today.day)} onBack={() => setView('home')} />;
 

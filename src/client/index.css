@@ -61,6 +61,18 @@ body {
     var(--color-tile-hidden)
   );
 }
+.lantern.lantern-skin {
+  /* A shaped token: no round fill, the glyph carries the glow. */
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  width: 34%;
+  top: 4%;
+  right: 4%;
+  filter: drop-shadow(
+    0 0 6px color-mix(in srgb, var(--color-primary) 60%, transparent)
+  );
+}
 .tile-markable {
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }

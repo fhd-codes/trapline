@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Board, LeaderboardResponse } from '../../shared/api';
 import { api } from '../lib/api';
+import { SkinIcon } from '../components/SkinIcon';
 
 export const Leaderboard = ({ user }: { user: string | null }) => {
   const [board, setBoard] = useState<Board>('runner');
@@ -66,6 +67,7 @@ export const Leaderboard = ({ user }: { user: string | null }) => {
             }`}
           >
             <span className="w-6 text-text-muted">{r.rank}</span>
+            <SkinIcon skin={r.skin} title={r.skin} />
             <span className="flex-1 truncate">u/{r.user}</span>
             <span className="font-extrabold">{r.score}</span>
           </li>
@@ -73,6 +75,7 @@ export const Leaderboard = ({ user }: { user: string | null }) => {
         {data?.me && !meInTop && (
           <li className="flex items-center gap-3 rounded-md bg-surface px-3 min-h-11 border-l-4 border-primary">
             <span className="w-6 text-text-muted">{data.me.rank}</span>
+            <SkinIcon skin={data.me.skin} title={data.me.skin} />
             <span className="flex-1 truncate">u/{data.me.user} (you)</span>
             <span className="font-extrabold">{data.me.score}</span>
           </li>

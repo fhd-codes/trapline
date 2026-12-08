@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { PrimaryButton } from '../components/ui';
 import { dangerClass } from '../lib/rules';
+import { SkinIcon } from '../components/SkinIcon';
 
 /**
  * How to play. Picture-first and terse (DESIGN.md: no tutorial paragraphs,
@@ -234,6 +235,9 @@ export const HowTo = ({ onClose }: { onClose: () => void }) => {
         </Row>
         <Row pic={<span className="font-display text-base">1×</span>}>
           One run a day. New board daily.
+        </Row>
+        <Row pic={<SkinIcon skin="crown" className="w-9 h-9" />}>
+          Spend points on skins in the <b>Shop</b>.
         </Row>
       </ul>
 

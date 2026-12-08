@@ -10,6 +10,7 @@
  *   ?as=                 logged out
  *   POST /__dev/seed?n=30          add n bot traps for today (bots also run, to make catches)
  *   POST /__dev/time?days=1        move the server clock forward (to test Reveal / streaks)
+ *   POST /__dev/points?as=alice&n=500  give a player shop points
  *   POST /__dev/reset              wipe everything
  */
 import { Hono } from 'hono';
@@ -19,6 +20,7 @@ import { createApi } from '../src/server/game/http.ts';
 import { MemoryStore } from '../src/server/game/memoryStore.ts';
 import { GameService } from '../src/server/game/service.ts';
 import { runDaily } from '../src/server/game/daily.ts';
+import { K } from '../src/server/core/keys.ts';
 import { generateMap } from '../src/server/core/mapgen.ts';
 import { legalTrapTiles } from '../src/server/core/rules.ts';
 import {
@@ -135,6 +137,14 @@ app.post('/__dev/reset', async (c) => {
   comments.length = 0;
   await pinToday();
   return c.json({ ok: true });
+});
+
+app.post('/__dev/points', async (c) => {
+  const user = c.req.query('as');
+  const n = Number(c.req.query('n') ?? 500);
+  if (!user || !Number.isFinite(n)) return c.json({ error: 'as and n' }, 400);
+  const points = await store.hIncrBy(K.wallet(), user, n);
+  return c.json({ ok: true, user, points });
 });
 
 app.get('/__dev/comments', (c) => c.json(comments));

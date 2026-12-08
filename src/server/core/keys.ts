@@ -22,6 +22,12 @@ export const K = {
   streak: (user: string) => `streak:${user}`,
   seen: (day: string, user: string) => `seen:${day}:${user}`,
   tutorial: (user: string) => `tutorial:${user}`,
+  /** hash username → spendable points (lifetime run scores minus purchases) */
+  wallet: () => 'wallet',
+  /** hash skinId → purchase time in ms (hSetNX: one purchase per skin) */
+  owned: (user: string) => `skins:${user}`,
+  /** hash username → equipped skinId */
+  equipped: () => 'skin',
 } as const;
 
 export const catchesField = (trapId: string) => `${trapId}:c`;
