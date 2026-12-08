@@ -119,3 +119,59 @@ export const SoundToggle = () => {
     </button>
   );
 };
+
+const GiftIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden>
+    <path
+      fill="currentColor"
+      d="M4 11h7v10H5a1 1 0 0 1-1-1zm9 0h7v9a1 1 0 0 1-1 1h-6zM3 7h8v3H3zm10 0h8v3h-8zM12 6.5C10.5 3 7 2.5 7 4.5 7 6 9.5 6.5 12 6.5zm0 0c1.5-3.5 5-4 5-2 0 1.5-2.5 2-5 2z"
+    />
+  </svg>
+);
+
+const BagIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden>
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      d="M8 7a4 4 0 0 1 8 0h2.2a1 1 0 0 1 1 .9l1 12a1 1 0 0 1-1 1.1H4.8a1 1 0 0 1-1-1.1l1-12a1 1 0 0 1 1-.9zm2 0h4a2 2 0 0 0-4 0zm-1 3a1 1 0 0 0-1 1 4 4 0 0 0 8 0 1 1 0 0 0-2 0 2 2 0 0 1-4 0 1 1 0 0 0-1-1z"
+    />
+  </svg>
+);
+
+/**
+ * Daily spin and shop, on every screen under the top bar. While today's
+ * spin is unused, its button wiggles every few seconds and wears a dot,
+ * like a notification.
+ */
+export const ActionBar = (p: {
+  points: number;
+  spinReady: boolean;
+  onSpin: () => void;
+  onShop: () => void;
+}) => (
+  <nav className="w-full max-w-[420px] grid grid-cols-2 gap-2 -mt-1">
+    <button
+      type="button"
+      onClick={p.onSpin}
+      aria-label={p.spinReady ? 'Daily spin, ready' : 'Daily spin'}
+      className={`relative min-h-11 px-3 rounded-md border font-semibold flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-primary ${
+        p.spinReady
+          ? 'spin-ready border-primary bg-primary text-on-primary'
+          : 'border-tile-edge text-text hover:border-primary'
+      }`}
+    >
+      <GiftIcon />
+      {p.spinReady ? 'Spin ready!' : 'Daily spin'}
+      {p.spinReady && <span className="notif-dot" aria-hidden />}
+    </button>
+    <button
+      type="button"
+      onClick={p.onShop}
+      className="min-h-11 px-3 rounded-md border border-tile-edge text-text font-semibold flex items-center justify-center gap-2 cursor-pointer hover:border-primary transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <BagIcon />
+      Shop · <span className="text-primary tabular-nums">{p.points}</span>
+    </button>
+  </nav>
+);

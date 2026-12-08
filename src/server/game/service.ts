@@ -14,12 +14,19 @@ import type {
   MarkResponse,
   ShopResponse,
   SkinId,
+  SpinPrize,
+  SpinResponse,
 } from '../../shared/api.ts';
 import { SHARE_MESSAGE_MAX } from '../../shared/api.ts';
 import {
+  DAY_MS,
   DEFAULT_SKIN,
   DEFAULT_TRAP_SOUND,
   isItemId,
+  isRareSkinId,
+  pickSlice,
+  RARE_SKINS,
+  SPIN_WHEEL,
   isSkinId,
   isTrapSoundId,
   itemKind,
@@ -34,6 +41,7 @@ import {
   decodeOne,
   isObj,
   isRunRecord,
+  isSpinRecord,
   isStreak,
   isTrapRecord,
   type RunRecord,
@@ -109,15 +117,18 @@ export class GameService {
   private readonly store: Store;
   private readonly now: () => Date;
   private readonly newSeed: () => string;
+  private readonly rand: () => number;
 
   constructor(
     store: Store,
     now: () => Date = () => new Date(),
-    newSeed: () => string = () => crypto.randomUUID()
+    newSeed: () => string = () => crypto.randomUUID(),
+    rand: () => number = Math.random
   ) {
     this.store = store;
     this.now = now;
     this.newSeed = newSeed;
+    this.rand = rand;
   }
 
   day(): string {
@@ -233,6 +244,7 @@ export class GameService {
           tutorialDone: false,
           skin: DEFAULT_SKIN,
           points: 0,
+          spinReady: false,
         },
       };
     }
@@ -256,6 +268,7 @@ export class GameService {
         tutorialDone: tut === '1',
         skin: await this.skinOf(user),
         points: await this.points(user),
+        spinReady: !(await this.store.hGet(K.spin(day), user)),
       },
     };
   }
@@ -618,7 +631,20 @@ export class GameService {
   private async skinOf(user: string | null): Promise<SkinId> {
     if (!user) return DEFAULT_SKIN;
     const s = await this.store.hGet(K.equipped(), user);
-    return isSkinId(s) ? s : DEFAULT_SKIN;
+    if (!isSkinId(s)) return DEFAULT_SKIN;
+    // A rare skin is a loan: once it ends, you're back in the lantern.
+    if (isRareSkinId(s) && (await this.loanEnd(user, s)) <= this.nowMs())
+      return DEFAULT_SKIN;
+    return s;
+  }
+
+  private nowMs(): number {
+    return this.now().getTime();
+  }
+
+  /** When the user's loan of a rare skin ends (ms); 0 if they never had it. */
+  private async loanEnd(user: string, id: string): Promise<number> {
+    return Number((await this.store.hGet(K.rentals(user), id)) ?? 0);
   }
 
   private async soundOf(user: string): Promise<TrapSoundId> {
@@ -628,12 +654,27 @@ export class GameService {
 
   async shop(userIn: string | null): Promise<ShopResponse> {
     const user = this.requireUser(userIn);
-    const [owned, points, equipped, equippedSound] = await Promise.all([
+    const [owned, points, equipped, equippedSound, loans] = await Promise.all([
       this.store.hGetAll(K.owned(user)),
       this.points(user),
       this.skinOf(user),
       this.soundOf(user),
+      this.store.hGetAll(K.rentals(user)),
     ]);
+    const now = this.nowMs();
+    const rare = RARE_SKINS.map((s) => {
+      const until = Number(loans[s.id] ?? 0);
+      const active = until > now;
+      return {
+        id: s.id,
+        kind: 'skin' as const,
+        name: s.name,
+        price: 0,
+        owned: active,
+        rare: true,
+        ...(active ? { until } : {}),
+      };
+    });
     const item =
       (kind: 'skin' | 'sound') =>
       (s: { id: SkinId | TrapSoundId; name: string; price: number }) => ({
@@ -647,7 +688,11 @@ export class GameService {
       points,
       equipped,
       equippedSound,
-      items: [...SKINS.map(item('skin')), ...TRAP_SOUNDS.map(item('sound'))],
+      items: [
+        ...SKINS.map(item('skin')),
+        ...rare,
+        ...TRAP_SOUNDS.map(item('sound')),
+      ],
     };
   }
 
@@ -665,6 +710,7 @@ export class GameService {
   async buySkin(userIn: string | null, id: unknown): Promise<ShopResponse> {
     const user = this.requireUser(userIn);
     if (!isItemId(id)) throw new GameError(400, 'bad_item');
+    if (isRareSkinId(id)) throw new GameError(400, 'spin_only');
     const price = itemPrice(id);
     if (price === 0 || (await this.store.hGet(K.owned(user), id)))
       throw new GameError(409, 'owned');
@@ -686,10 +732,64 @@ export class GameService {
   async equipSkin(userIn: string | null, id: unknown): Promise<ShopResponse> {
     const user = this.requireUser(userIn);
     if (!isItemId(id)) throw new GameError(400, 'bad_item');
-    if (itemPrice(id) > 0 && !(await this.store.hGet(K.owned(user), id)))
+    if (isRareSkinId(id)) {
+      if ((await this.loanEnd(user, id)) <= this.nowMs())
+        throw new GameError(409, 'not_owned');
+    } else if (itemPrice(id) > 0 && !(await this.store.hGet(K.owned(user), id)))
       throw new GameError(409, 'not_owned');
     await this.wear(user, id);
     return this.shop(user);
+  }
+
+  // ---------- daily spin ----------
+
+  private nextSpinAt(): number {
+    return Date.parse(`${this.day()}T00:00:00Z`) + DAY_MS;
+  }
+
+  async spinStatus(userIn: string | null): Promise<SpinResponse> {
+    const user = this.requireUser(userIn);
+    const raw = await this.store.hGet(K.spin(this.day()), user);
+    const rec = decode(raw, isSpinRecord);
+    return {
+      ready: !raw,
+      slice: rec?.slice ?? null,
+      prize: rec?.prize ?? null,
+      nextAt: this.nextSpinAt(),
+      points: await this.points(user),
+    };
+  }
+
+  /**
+   * One spin per user per UTC day. The result is decided here, claimed with
+   * hSetNX (so a double tap can't spin twice), then paid out. A rare skin is
+   * lent for one or two days and worn straight away.
+   */
+  async spin(userIn: string | null): Promise<SpinResponse> {
+    const user = this.requireUser(userIn);
+    const day = this.day();
+    const slice = pickSlice(this.rand());
+    const s = SPIN_WHEEL[slice]!.slice;
+    let prize: SpinPrize;
+    if (s.kind === 'rare') {
+      const pick = RARE_SKINS[Math.floor(this.rand() * RARE_SKINS.length)];
+      const skin = (pick ?? RARE_SKINS[0]).id;
+      const days = this.rand() < 0.5 ? 1 : 2;
+      const from = Math.max(this.nowMs(), await this.loanEnd(user, skin));
+      prize = { kind: 'rare', skin, until: from + days * DAY_MS };
+    } else prize = s;
+    const rec = JSON.stringify({ slice, prize });
+    if ((await this.store.hSetNX(K.spin(day), user, rec)) === 0)
+      throw new GameError(409, 'already_spun');
+    if (prize.kind === 'points')
+      await this.store.hIncrBy(K.wallet(), user, prize.amount);
+    if (prize.kind === 'rare') {
+      await this.store.hSet(K.rentals(user), {
+        [prize.skin]: String(prize.until),
+      });
+      await this.store.hSet(K.equipped(), { [user]: prize.skin });
+    }
+    return this.spinStatus(user);
   }
 
   // ---------- share-catch ----------

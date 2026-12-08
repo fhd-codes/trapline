@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { CaughtBy, RunView, TodayResponse } from '../shared/api';
-import { TopBar, PrimaryButton } from './components/ui';
+import { ActionBar, TopBar, PrimaryButton } from './components/ui';
 import { Run } from './screens/Run';
 import { Result } from './screens/Result';
 import { TrapPlace } from './screens/TrapPlace';
@@ -15,6 +15,7 @@ import { Reveal } from './screens/Reveal';
 import { Tutorial } from './screens/Tutorial';
 import { HowTo } from './screens/HowTo';
 import { Shop } from './screens/Shop';
+import { Spin } from './screens/Spin';
 import { api, errorCopy } from './lib/api';
 import { askLogin, inReddit, onLocalToast } from './lib/platform';
 import { boardNumber, yesterday } from './lib/rules';
@@ -60,12 +61,34 @@ export const App = () => {
     setHelp(false);
     requestAnimationFrame(() => helpOpener.current?.focus());
   };
+  // Shop and daily spin open the same way: over the screen, which stays mounted.
+  const [panel, setPanel] = useState<'shop' | 'spin' | null>(null);
+  // Bumped to re-mount the screen (and its leaderboard) after a panel closes.
+  const [epoch, setEpoch] = useState(0);
+  const openPanel = (p: 'shop' | 'spin') => {
+    setHelp(false);
+    setPanel(p);
+  };
+  const closePanel = () => {
+    setPanel(null);
+    // Points, skin and spin state may have changed: refresh quietly. A live
+    // run or the practice board keeps its state; other screens re-mount so
+    // a new skin shows on the leaderboard too.
+    void api
+      .today()
+      .then((t) => {
+        setToday(t);
+        if (view !== 'run' && view !== 'tutorial') setEpoch((e) => e + 1);
+      })
+      .catch(() => undefined);
+  };
 
   const load = useCallback(async (next?: View) => {
     try {
       const t = await api.today();
       setToday(t);
       setHelp(false);
+      setPanel(null);
       setView(next ?? viewFor(t));
     } catch (e) {
       setErr(errorCopy(e));
@@ -118,6 +141,7 @@ export const App = () => {
   else if (today && view === 'tutorial')
     body = (
       <Tutorial
+        skin={today.me.skin}
         onHelp={openHelp}
         onDone={() => {
           void api.tutorialDone().catch(() => undefined);
@@ -148,6 +172,7 @@ export const App = () => {
             .catch(() => undefined);
           // A run that ends behind the help screen must not stay hidden.
           setHelp(false);
+          setPanel(null);
           setView('result');
         }}
       />
@@ -172,12 +197,8 @@ export const App = () => {
         run={run}
         onSetTrap={() => setView('place')}
         onReveal={() => setView('reveal')}
-        onShop={() => setView('shop')}
-        points={today.me.points}
       />
     );
-  else if (today && view === 'shop')
-    body = <Shop onBack={() => void load('home')} />;
   else if (today && view === 'reveal')
     body = <Reveal day={yesterday(today.day)} onBack={() => setView('home')} />;
 
@@ -194,9 +215,38 @@ export const App = () => {
           onHelp={openHelp}
         />
       )}
+      {today?.user && view !== 'login' && !help && (
+        <ActionBar
+          points={today.me.points}
+          spinReady={today.me.spinReady && panel !== 'spin'}
+          onSpin={() => openPanel('spin')}
+          onShop={() => openPanel('shop')}
+        />
+      )}
       {help && <HowTo onClose={closeHelp} />}
-      <div className={help ? 'hidden' : 'contents'}>
-        <div key={view} className="screen-in contents-flex">
+      {!help && panel === 'shop' && <Shop onBack={closePanel} />}
+      {!help && panel === 'spin' && (
+        <Spin
+          onClose={closePanel}
+          onSpun={(r) =>
+            setToday((t) =>
+              t
+                ? {
+                    ...t,
+                    me: {
+                      ...t.me,
+                      spinReady: false,
+                      points: r.points,
+                      skin: r.prize?.kind === 'rare' ? r.prize.skin : t.me.skin,
+                    },
+                  }
+                : t
+            )
+          }
+        />
+      )}
+      <div className={help || panel ? 'hidden' : 'contents'}>
+        <div key={`${view}:${epoch}`} className="screen-in contents-flex">
           {body}
         </div>
       </div>

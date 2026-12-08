@@ -11,6 +11,7 @@ import type {
   TrapResponse,
   MarkResponse,
   ShopResponse,
+  SpinResponse,
 } from '../../shared/api.ts';
 import { GameError, GameService } from './service.ts';
 import type { Store } from './store.ts';
@@ -25,6 +26,8 @@ export type ApiDeps = {
   /** Post a comment as the logged-in user (runAs: 'USER'). Returns the comment id. */
   commentAsUser: (parentId: string, text: string) => Promise<string>;
   now?: () => Date;
+  /** Randomness for the daily spin. Fixed in tests. */
+  rand?: () => number;
 };
 
 const readJson = async (c: Context): Promise<unknown> => {
@@ -37,7 +40,7 @@ const readJson = async (c: Context): Promise<unknown> => {
 
 export const createApi = (deps: ApiDeps): Hono => {
   const api = new Hono();
-  const game = new GameService(deps.store, deps.now);
+  const game = new GameService(deps.store, deps.now, undefined, deps.rand);
 
   api.onError((err, c) => {
     if (err instanceof GameError) {
@@ -96,6 +99,14 @@ export const createApi = (deps: ApiDeps): Hono => {
       )
     );
   });
+
+  api.get('/spin', async (c) =>
+    c.json<SpinResponse>(await game.spinStatus(await deps.currentUser()))
+  );
+
+  api.post('/spin', async (c) =>
+    c.json<SpinResponse>(await game.spin(await deps.currentUser()))
+  );
 
   api.post('/trap', async (c) =>
     c.json<TrapResponse>(

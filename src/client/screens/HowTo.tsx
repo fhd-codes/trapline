@@ -45,7 +45,11 @@ const Tile = ({
         </span>
       )}
       {kind === 'trap' && <SkullIcon />}
-      {lantern && <span className="lantern" />}
+      {lantern && (
+        <span className="lantern lantern-skin">
+          <SkinIcon skin="lantern" className="w-full h-full" />
+        </span>
+      )}
     </span>
   );
 };

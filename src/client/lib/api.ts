@@ -11,6 +11,7 @@ import type {
   TrapResponse,
   MarkResponse,
   ShopResponse,
+  SpinResponse,
   ItemId,
 } from '../../shared/api';
 
@@ -60,6 +61,8 @@ export const api = {
   shop: () => call<ShopResponse>('/api/shop'),
   buy: (id: ItemId) => post<ShopResponse>('/api/shop/buy', { id }),
   equip: (id: ItemId) => post<ShopResponse>('/api/shop/equip', { id }),
+  spinStatus: () => call<SpinResponse>('/api/spin'),
+  spin: () => post<SpinResponse>('/api/spin'),
   reveal: (day: string) => call<RevealResponse>(`/api/reveal/${day}`),
   leaderboard: (board: Board) =>
     call<LeaderboardResponse>(`/api/leaderboard?board=${board}`),
@@ -86,6 +89,8 @@ export const errorCopy = (err: unknown): string => {
     not_enough_points: 'Not enough points yet.',
     owned: 'You already own that.',
     not_owned: 'Buy it first.',
+    spin_only: 'Only the daily spin gives that one.',
+    already_spun: 'Already spun today. Back tomorrow.',
     bad_item: 'That item is gone.',
     name_blocked: 'Pick a kinder name.',
     name_too_long: 'Name: 24 characters max.',

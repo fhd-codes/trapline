@@ -66,9 +66,11 @@ body {
   background: none;
   box-shadow: none;
   border-radius: 0;
-  width: 40%;
-  top: 2%;
-  right: 2%;
+  /* Big enough to read as the character, tucked into the corner (and a
+     little over the edge) so the danger number stays clear. */
+  width: 50%;
+  top: -10%;
+  right: -10%;
   filter: drop-shadow(
     0 0 6px color-mix(in srgb, var(--color-primary) 60%, transparent)
   );
@@ -265,9 +267,80 @@ body {
   }
 }
 
+/* ---------- daily spin ---------- */
+.spin-ready {
+  /* A notification nudge: a short wiggle every few seconds, not a constant buzz. */
+  animation: nudge 2.6s var(--ease-out) infinite;
+  box-shadow: 0 0 16px 2px
+    color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+@keyframes nudge {
+  0%,
+  72%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+  76% {
+    transform: rotate(-4deg) scale(1.05);
+  }
+  80% {
+    transform: rotate(4deg) scale(1.05);
+  }
+  84% {
+    transform: rotate(-3deg) scale(1.04);
+  }
+  88% {
+    transform: rotate(2deg) scale(1.02);
+  }
+  92% {
+    transform: rotate(0) scale(1);
+  }
+}
+.notif-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-text);
+  border: 3px solid var(--color-background);
+  animation: ping 1.3s var(--ease-out) infinite;
+}
+@keyframes ping {
+  50% {
+    transform: scale(1.25);
+  }
+}
+.wheel {
+  transition: transform 4.2s cubic-bezier(0.12, 0.8, 0.18, 1);
+}
+.wheel-pointer {
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+.prize-pop {
+  animation: prize-pop 420ms var(--ease-out) both;
+}
+@keyframes prize-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+.rare-glow {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, #b57bff 35%, transparent),
+    transparent 70%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tile-reachable,
   .lantern,
+  .spin-ready,
+  .notif-dot,
+  .prize-pop,
   .num-pop,
   .mark-pop,
   .screen-in,
@@ -279,7 +352,8 @@ body {
   .rise {
     animation: none !important;
   }
-  .token-track {
+  .token-track,
+  .wheel {
     transition: none;
   }
   .lights-out {
