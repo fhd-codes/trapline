@@ -28,3 +28,7 @@ The founder asked for a bigger wheel with more prizes and more empty slices, a p
 - Expected value per spin is about 14 points (60-day average), down from about 61 under ADR 0008.
 - Tests: wheel invariants over 60 days, points < 100, bigger amounts less likely, and route tests that aim the dice at the day's real slices (`rollFor`). Dev: `/__dev/rand?kind=rare|empty|points`.
 - A spin already made on deploy day keeps its prize, but its slice index refers to the old wheel (only matters if deployed mid-day).
+
+## Follow-up (same day)
+- Spin and Shop are hidden while playing (the practice board and a live run), so nothing pulls focus from the board. They come back on the result, home, placement and reveal screens.
+- The ambient drone is replaced by a light, thrilling music loop (synthesised, A minor, 104 BPM: heartbeat kick, syncopated bass, arpeggio plucks, hats, low pad, a rising tick every fourth bar). Notes are scheduled at absolute audio-clock times. The music ducks under trap sounds and spin wins, and the existing speaker toggle mutes it.

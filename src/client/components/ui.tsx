@@ -140,7 +140,8 @@ const BagIcon = () => (
 );
 
 /**
- * Daily spin and shop, on every screen under the top bar. While today's
+ * Daily spin and shop, under the top bar on every screen except play
+ * (practice and a live run). While today's
  * spin is unused, its button wiggles every few seconds and wears a dot,
  * like a notification.
  */

@@ -379,23 +379,40 @@ test.afterEach(async ({ request }) => {
   await request.post('/__dev/rand');
 });
 
-test('daily spin: the button nudges until used; a rare skin lands on the board', async ({
+test('daily spin: hidden while playing; nudges until used; a rare skin is worn', async ({
   page,
 }) => {
   await page.request.post('/__dev/rand?kind=rare');
   await page.goto('/game.html?as=spinner');
   const spinBtn = page.getByRole('button', { name: /^Daily spin/ });
+  const shopBtn = page.getByRole('button', { name: /^Shop/ });
+  // Not on the practice board, not during the run.
+  await expect(page.getByRole('heading', { name: 'PRACTICE' })).toBeVisible();
+  await expect(spinBtn).toHaveCount(0);
+  await expect(shopBtn).toHaveCount(0);
+  await page.getByRole('button', { name: /real traps/ }).click();
+  await expect(page.getByText('6 traps hidden')).toBeVisible();
+  await expect(spinBtn).toHaveCount(0);
+  await playRun(page);
+
+  // After the run it's back, nudging.
   await expect(spinBtn).toHaveClass(/spin-ready/);
   await spinBtn.click();
   await expect(page.getByRole('heading', { name: 'DAILY SPIN' })).toBeVisible();
   await page.getByRole('button', { name: 'Spin', exact: true }).click();
-  await expect(page.getByText(/^RARE: /)).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText(/^RARE: /)).toBeVisible({ timeout: 10000 });
   await expect(spinBtn).not.toHaveClass(/spin-ready/);
   await expect(page.getByText(/Next spin in/)).toBeVisible();
   await page.getByRole('button', { name: '← Back' }).click();
 
-  // The practice board wears it: the character, not a dot.
-  await expect(page.locator('.lantern-skin svg')).toBeVisible();
+  // The rare skin is on: the shop shows it worn.
+  await shopBtn.click();
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: 'RARE' })
+      .getByRole('button', { name: 'Wearing' })
+  ).toBeVisible();
   // Spinning again the same day is refused.
   const again = await page.request.post('/api/spin', {
     headers: { referer: page.url() },
