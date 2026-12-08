@@ -77,8 +77,13 @@ export const App = () => {
   // During a live run, Spin and Shop end the run first (after a confirm).
   const [leaving, setLeaving] = useState<'shop' | 'spin' | null>(null);
   const [ending, setEnding] = useState(false);
-  const quickOpen = (p: 'shop' | 'spin') =>
-    view === 'run' ? setLeaving(p) : openPanel(p);
+  // Set by the Run screen: the run has started and isn't caught or out yet.
+  const [runLive, setRunLive] = useState(false);
+  const quickOpen = (p: 'shop' | 'spin') => {
+    if (view !== 'run') openPanel(p);
+    else if (runLive) setLeaving(p);
+    // Starting or finishing: the icons are disabled; ignore a stray tap.
+  };
   const leaveRun = async () => {
     const target = leaving;
     if (!target) return;
@@ -93,7 +98,6 @@ export const App = () => {
         .then(setToday)
         .catch(() => undefined);
     } catch (err) {
-      // No run yet, or it just finished on its own: nothing to end.
       if (!(
         err instanceof ApiFailure &&
         (err.status === 404 || err.status === 409)
@@ -102,6 +106,9 @@ export const App = () => {
         setEnding(false);
         return;
       }
+      // Already over (another tab, or a step that just finished it): show
+      // the real state instead of a board that only looks live.
+      await load();
     }
     setEnding(false);
     setLeaving(null);
@@ -221,6 +228,7 @@ export const App = () => {
             me: { ...today.me, run: r, streak: Math.max(1, today.me.streak) },
           })
         }
+        onLive={setRunLive}
         onAlreadyPlayed={() => void load('home')}
         onEnd={(r, c) => {
           setFinished(r);
@@ -233,6 +241,8 @@ export const App = () => {
           // A run that ends behind the help screen must not stay hidden.
           setHelp(false);
           setPanel(null);
+          // Nor under an "End this run?" sheet: it ended on its own.
+          setLeaving(null);
           setView('result');
         }}
       />
@@ -277,6 +287,7 @@ export const App = () => {
             today.user && (view === 'tutorial' || view === 'run')
               ? {
                   spinReady: today.me.spinReady && panel !== 'spin',
+                  disabled: view === 'run' && !runLive,
                   onSpin: () => quickOpen('spin'),
                   onShop: () => quickOpen('shop'),
                 }

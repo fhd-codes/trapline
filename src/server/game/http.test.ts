@@ -882,3 +882,63 @@ test('daily spin: a spin made just before midnight answers for its own day', asy
   assert.deepEqual(res.prize, rollTo('points').prize);
   assert.equal(res.nextAt, Date.parse('2026-12-06T00:00:00Z'));
 });
+
+// Regression: review finding (end-run) — a finishing move and an end-run
+// racing each other both saw the run active and both paid it.
+test('a run is paid once: a racing finish and end-run cannot both settle it', async () => {
+  // The end-run loses to a trap step that settled first.
+  const h = harness();
+  await h.post('/api/run/start');
+  await h.store.hSet(K.settled(DAY), { alice: 'dead' });
+  assert.equal((await h.post<ApiError>('/api/run/end')).status, 409);
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.points,
+    0,
+    'the losing end-run pays nothing'
+  );
+
+  // A trap step loses to an end-run that settled first.
+  const h2 = harness();
+  h2.as('bob');
+  await h2.post('/api/run/start');
+  const trap = runTraps(h2, 'bob')[0]!;
+  const others = new Set(
+    runTraps(h2, 'bob')
+      .slice(1)
+      .map((t) => key([t.x, t.y]))
+  );
+  const steps = route([trap.x, trap.y], others);
+  for (const s of steps.slice(0, -1))
+    assert.equal(
+      (await h2.post<MoveResponse>('/api/run/move', { to: s })).body.status,
+      'alive'
+    );
+  await h2.store.hSet(K.settled(DAY), { bob: 'ended' });
+  const last = await h2.post<ApiError>('/api/run/move', {
+    to: steps[steps.length - 1],
+  });
+  assert.equal(last.status, 409);
+  assert.equal(last.body.error, 'run_over');
+  assert.equal(
+    (await h2.get<TodayResponse>('/api/today')).body.me.points,
+    0,
+    'no catch score paid'
+  );
+});
+
+// Regression: review finding (end-run) — ending early scored like a catch,
+// so a player facing a trap could bail and deny its owner the catch for free.
+test('ending a run early banks tiles only: no mark points, no mark result', async () => {
+  const h = harness();
+  await h.post('/api/run/start');
+  // Mark every trap: a catch now would score +20 each and the +50 bonus.
+  for (const t of runTraps(h, 'alice'))
+    assert.equal(
+      (await h.post('/api/run/mark', { at: [t.x, t.y] })).status,
+      200
+    );
+  const ended = await h.post<{ run: RunView }>('/api/run/end');
+  assert.equal(ended.body.run.score, 10, 'just the start tile');
+  assert.equal(ended.body.run.markResult, undefined);
+  assert.equal((await h.get<TodayResponse>('/api/today')).body.me.points, 10);
+});

@@ -443,6 +443,23 @@ test('the Shop icon mid-run ends the run (after a confirm), scores it, and opens
   await expect(page.getByText(/touching you/)).toBeVisible();
   const shopIcon = page.getByRole('button', { name: 'Shop', exact: true });
 
+  // Keyboard: focus moves into the sheet, Tab stays inside, Escape cancels.
+  await shopIcon.click();
+  await expect(
+    page.getByRole('button', { name: 'End run & open Shop' })
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Keep playing' })
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'End run & open Shop' })
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(shopIcon).toBeFocused();
+
   // Keep playing: nothing changes.
   await shopIcon.click();
   await expect(page.getByRole('dialog')).toContainText('END THIS RUN?');
@@ -452,7 +469,7 @@ test('the Shop icon mid-run ends the run (after a confirm), scores it, and opens
     page.getByRole('button', { name: /tap to step/ }).first()
   ).toBeVisible();
 
-  // End it: the Shop opens over a RUN ENDED card, the run's points banked.
+  // End it: the Shop opens over a RUN ENDED card, the run's tiles banked.
   await shopIcon.click();
   await page.getByRole('button', { name: 'End run & open Shop' }).click();
   await expect(page.getByRole('heading', { name: 'SHOP' })).toBeVisible();

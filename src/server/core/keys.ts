@@ -30,6 +30,11 @@ export const K = {
   equipped: () => 'skin',
   /** hash username → equipped trap sound id */
   trapSound: () => 'trapSound',
+  /**
+   * hash username → how the run finished ('dead' | 'escaped' | 'ended').
+   * hSetNX: the one request that settles a run is the one that pays it.
+   */
+  settled: (day: string) => `settled:${day}`,
   /** hash username → JSON SpinRecord (one spin per user per day, hSetNX) */
   spin: (day: string) => `spin:${day}`,
   /** hash rareSkinId → ms the loan ends (rare skins from the daily spin) */

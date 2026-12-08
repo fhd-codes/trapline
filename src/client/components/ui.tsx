@@ -1,4 +1,11 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { onSoundChange, setSound, soundOn } from '../lib/sound';
 
 export const PrimaryButton = (p: {
@@ -57,38 +64,71 @@ export const ConfirmLeave = (p: {
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
-}) => (
-  <div
-    className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/60 p-3"
-    onClick={p.onCancel}
-  >
+}) => {
+  const box = useRef<HTMLDivElement | null>(null);
+  // Focus moves in on open and back to the opener on close.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    box.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    return () => opener?.focus();
+  }, []);
+  // Escape cancels; Tab cycles inside the sheet, never to the board behind.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      p.onCancel();
+    } else if (e.key === 'Tab') {
+      const items = [
+        ...(box.current?.querySelectorAll<HTMLButtonElement>(
+          'button:not([disabled])'
+        ) ?? []),
+      ];
+      if (items.length === 0) return;
+      const i = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next = e.shiftKey
+        ? (i <= 0 ? items.length : i) - 1
+        : (i + 1) % items.length;
+      e.preventDefault();
+      items[next]!.focus();
+    }
+  };
+  return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="leave-title"
-      className="rise w-full max-w-[420px] rounded-lg bg-surface p-5 flex flex-col gap-3 text-center"
-      onClick={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/60 p-3"
+      onClick={p.onCancel}
     >
-      <h2 id="leave-title" className="font-display text-2xl">
-        END THIS RUN?
-      </h2>
-      <p className="text-text-muted">
-        Opening the {p.target === 'shop' ? 'Shop' : 'Daily spin'} ends today's
-        run now. You keep the points you've earned. One run a day.
-      </p>
-      <PrimaryButton onClick={p.onConfirm} disabled={p.busy}>
-        {p.target === 'shop' ? 'End run & open Shop' : 'End run & spin'}
-      </PrimaryButton>
-      <GhostButton onClick={p.onCancel} disabled={p.busy} className="w-full">
-        Keep playing
-      </GhostButton>
+      <div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="leave-title"
+        className="rise w-full max-w-[420px] rounded-lg bg-surface p-5 flex flex-col gap-3 text-center"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={onKey}
+      >
+        <h2 id="leave-title" className="font-display text-2xl">
+          END THIS RUN?
+        </h2>
+        <p className="text-text-muted">
+          Opening the {p.target === 'shop' ? 'Shop' : 'Daily spin'} ends today's
+          run now. You keep the points you've earned. One run a day.
+        </p>
+        <PrimaryButton onClick={p.onConfirm} disabled={p.busy}>
+          {p.target === 'shop' ? 'End run & open Shop' : 'End run & spin'}
+        </PrimaryButton>
+        <GhostButton onClick={p.onCancel} disabled={p.busy} className="w-full">
+          Keep playing
+        </GhostButton>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /** Small Spin/Shop icons for the top bar while playing (practice, a run). */
 export type QuickActions = {
   spinReady: boolean;
+  /** Off while a run is starting or finishing: nothing to act on yet. */
+  disabled?: boolean;
   onSpin: () => void;
   onShop: () => void;
 };
@@ -141,8 +181,9 @@ export const TopBar = (p: {
           <button
             type="button"
             onClick={p.quick.onSpin}
+            disabled={p.quick.disabled}
             aria-label={p.quick.spinReady ? 'Daily spin, ready' : 'Daily spin'}
-            className={iconBtn}
+            className={`${iconBtn} disabled:opacity-40 disabled:cursor-not-allowed`}
           >
             <span
               className={`${iconFace} ${p.quick.spinReady ? 'spin-ready border-primary bg-primary text-on-primary' : 'border-tile-edge text-text'}`}
@@ -156,8 +197,9 @@ export const TopBar = (p: {
           <button
             type="button"
             onClick={p.quick.onShop}
+            disabled={p.quick.disabled}
             aria-label="Shop"
-            className={iconBtn}
+            className={`${iconBtn} disabled:opacity-40 disabled:cursor-not-allowed`}
           >
             <span className={`${iconFace} border-tile-edge text-text`}>
               <BagIcon small />
