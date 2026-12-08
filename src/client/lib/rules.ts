@@ -51,3 +51,6 @@ export const dangerClass = (n: number): string =>
       : n === 2
         ? 'text-primary'
         : 'text-accent';
+
+/** Traps in every run. Mirrors TRAPS_PER_RUN in src/server/core/rules.ts. */
+export const TRAPS_PER_RUN = 6;

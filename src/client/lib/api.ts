@@ -9,6 +9,7 @@ import type {
   ShareResponse,
   TodayResponse,
   TrapResponse,
+  MarkResponse,
 } from '../../shared/api';
 
 export class ApiFailure extends Error {
@@ -50,6 +51,7 @@ export const api = {
   today: () => call<TodayResponse>('/api/today'),
   startRun: () => post<RunStartResponse>('/api/run/start'),
   move: (to: Pos) => post<MoveResponse>('/api/run/move', { to }),
+  mark: (at: Pos) => post<MarkResponse>('/api/run/mark', { at }),
   placeTrap: (x: number, y: number, name: string) =>
     post<TrapResponse>('/api/trap', { x, y, name }),
   tutorialDone: () => post<{ ok: true }>('/api/tutorial/done'),
@@ -73,6 +75,9 @@ export const errorCopy = (err: unknown): string => {
     exit: "That's the exit.",
     wall: "That's a wall.",
     not_adjacent: 'One step at a time.',
+    marked: 'You marked that. Unmark first.',
+    marks_full: 'Six marks max. Unmark one.',
+    visited: 'Already stepped there.',
     name_blocked: 'Pick a kinder name.',
     name_too_long: 'Name: 24 characters max.',
     no_pinned_prompt: 'Add a message to post.',

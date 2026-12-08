@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateMap } from './mapgen.ts';
 import { danger, moveError, trapPlacementError } from './rules.ts';
-import { runScore, trapperScore, nextStreak } from './scoring.ts';
+import { markScore, runScore, trapperScore, nextStreak } from './scoring.ts';
 import { isoWeek, addDays, dayKey } from './dates.ts';
 import { cleanTrapName } from './names.ts';
 import { key, type GameMap } from './grid.ts';
@@ -134,4 +134,47 @@ test('generated map start sits in column 0, exit in column 6', () => {
   const g = generateMap('2026-12-08');
   assert.equal(g.start[0], 0);
   assert.equal(g.exit[0], 6);
+});
+
+test('mark score: +20 right, -10 wrong, +50 all, floored at 0', () => {
+  const traps = [
+    { x: 1, y: 1 },
+    { x: 2, y: 2 },
+  ];
+  assert.deepEqual(markScore([], traps), { right: 0, placed: 0, points: 0 });
+  assert.deepEqual(markScore([[1, 1]], traps), {
+    right: 1,
+    placed: 1,
+    points: 20,
+  });
+  assert.deepEqual(
+    markScore(
+      [
+        [1, 1],
+        [3, 3],
+      ],
+      traps
+    ),
+    { right: 1, placed: 2, points: 10 }
+  );
+  assert.deepEqual(
+    markScore(
+      [
+        [3, 3],
+        [4, 4],
+      ],
+      traps
+    ),
+    { right: 0, placed: 2, points: 0 }
+  );
+  assert.deepEqual(
+    markScore(
+      [
+        [1, 1],
+        [2, 2],
+      ],
+      traps
+    ),
+    { right: 2, placed: 2, points: 90 }
+  );
 });

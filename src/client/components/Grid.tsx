@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { MapView, Pos } from '../../shared/api';
 import { dangerClass } from '../lib/rules';
 
-export type GridMode = 'run' | 'place' | 'reveal' | 'static';
+export type GridMode = 'run' | 'mark' | 'place' | 'reveal' | 'static';
 
 export type GridProps = {
   map: MapView;
@@ -17,6 +17,8 @@ export type GridProps = {
   /** Reveal: steps per tile and traps sized by catches. */
   heat?: Record<string, number>;
   traps?: { x: number; y: number; catches: number }[];
+  /** Your private marks (suspected traps) during a run. */
+  marks?: Pos[];
   /** Your own trap, outlined (home/placement). */
   mine?: Pos | null;
   onTap?: (p: Pos) => void;
@@ -25,6 +27,16 @@ export type GridProps = {
 };
 
 const k = (x: number, y: number) => `${x},${y}`;
+
+/** A mark: "!" in a Snare Red ring. Deliberately not a flag (DESIGN.md). */
+const Mark = () => (
+  <span
+    className="flex items-center justify-center w-3/5 h-3/5 rounded-full border-2 border-accent text-accent font-extrabold text-[clamp(0.8rem,4vw,1.1rem)] leading-none"
+    aria-hidden
+  >
+    !
+  </span>
+);
 
 const Skull = ({ className = '' }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden>
@@ -46,6 +58,7 @@ export const Grid = (p: GridProps) => {
   const maxHeat = Math.max(1, ...Object.values(p.heat ?? {}));
   const trapAt = new Map((p.traps ?? []).map((t) => [k(t.x, t.y), t]));
   const maxCatch = Math.max(1, ...(p.traps ?? []).map((t) => t.catches));
+  const marked = new Set((p.marks ?? []).map(([x, y]) => k(x, y)));
 
   const cells = [];
   for (let y = 0; y < map.h; y++) {
@@ -61,13 +74,22 @@ export const Grid = (p: GridProps) => {
       const adjacent =
         cur !== undefined &&
         Math.max(Math.abs(cur[0] - x), Math.abs(cur[1] - y)) === 1;
-      const reachable = p.mode === 'run' && adjacent && !isWall && !p.busy;
+      const isMarked = marked.has(id);
+      const reachable =
+        p.mode === 'run' && adjacent && !isWall && !isMarked && !p.busy;
+      const markable =
+        p.mode === 'mark' &&
+        !isWall &&
+        !isExit &&
+        !isStart &&
+        visited.get(id) === undefined &&
+        !p.busy;
       const legal =
         p.mode === 'place' && !isWall && (p.isLegal?.([x, y]) ?? true);
       const isSel =
         p.selected != null && p.selected[0] === x && p.selected[1] === y;
       const isMine = p.mine != null && p.mine[0] === x && p.mine[1] === y;
-      const tappable = reachable || legal;
+      const tappable = reachable || legal || markable;
 
       let cls =
         'relative aspect-square rounded-sm flex items-center justify-center select-none transition-transform duration-[120ms] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ';
@@ -129,7 +151,12 @@ export const Grid = (p: GridProps) => {
         cls += ' ring-2 ring-accent ring-inset';
         desc += ', your trap';
       }
+      if (isMarked && seen === undefined && !isCaught) {
+        content = <Mark />;
+        desc += ', marked';
+      }
       if (reachable) cls += ' tile-reachable';
+      if (markable) cls += ' tile-markable';
       if (tappable) cls += ' cursor-pointer active:scale-[0.96]';
       if (isExit && !isCaught) {
         content = content ?? (
@@ -148,7 +175,7 @@ export const Grid = (p: GridProps) => {
           type="button"
           className={cls}
           disabled={!tappable}
-          aria-label={`Column ${x + 1}, row ${y + 1}: ${desc}${reachable ? ', tap to step' : ''}`}
+          aria-label={`Column ${x + 1}, row ${y + 1}: ${desc}${reachable ? ', tap to step' : ''}${markable ? (isMarked ? ', tap to unmark' : ', tap to mark') : ''}`}
           onClick={() => tappable && p.onTap?.([x, y])}
         >
           {content}

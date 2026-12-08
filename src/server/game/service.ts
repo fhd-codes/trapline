@@ -11,6 +11,7 @@ import type {
   RunView,
   TodayResponse,
   TrapResponse,
+  MarkResponse,
 } from '../../shared/api.ts';
 import { SHARE_MESSAGE_MAX } from '../../shared/api.ts';
 import type { Store } from './store.ts';
@@ -27,14 +28,25 @@ import {
 import { K, catchesField, drawsField } from '../core/keys.ts';
 import { generateMap, houseTrapTiles } from '../core/mapgen.ts';
 import { key, samePos, type GameMap } from '../core/grid.ts';
-import { danger, moveError, trapPlacementError } from '../core/rules.ts';
+import {
+  danger,
+  MARKS_MAX,
+  markError,
+  moveError,
+  trapPlacementError,
+} from '../core/rules.ts';
 import {
   HOUSE_OWNER,
   HOUSE_PREFIX,
   sampleTraps,
   type PoolTrap,
 } from '../core/sampling.ts';
-import { nextStreak, runScore, trapperScore } from '../core/scoring.ts';
+import {
+  markScore,
+  nextStreak,
+  runScore,
+  trapperScore,
+} from '../core/scoring.ts';
 import { cleanTrapName } from '../core/names.ts';
 import { hashString, mulberry32 } from '../core/prng.ts';
 import { isoWeek } from '../core/dates.ts';
@@ -140,7 +152,11 @@ export class GameService {
       path: run.path,
       dangers: run.dangers,
       score: run.score,
+      marks: run.marks ?? [],
     };
+    // Mark results only after the run: during it they would leak trap tiles.
+    if (run.status !== 'active')
+      view.markResult = markScore(run.marks ?? [], run.traps);
     if (run.status === 'dead' && run.killedById) {
       const by = await this.caughtBy(day, run.killedById);
       if (by) view.killedBy = by;
@@ -351,6 +367,9 @@ export class GameService {
     const from = run.path[run.path.length - 1]!;
     const err = moveError(m, from, target);
     if (err) throw new GameError(400, err);
+    // You can't walk onto a tile you marked as a trap: unmark it first.
+    if ((run.marks ?? []).some((p) => samePos(p, target)))
+      throw new GameError(400, 'marked');
 
     const trapSet = new Set(run.traps.map((t) => key([t.x, t.y])));
     run.path.push(target);
@@ -361,7 +380,9 @@ export class GameService {
     if (hit) {
       run.status = 'dead';
       run.killedById = hit.id;
-      run.score = runScore(run.path, false);
+      run.score =
+        runScore(run.path, false) +
+        markScore(run.marks ?? [], run.traps).points;
       await this.store.set(K.run(day, user), JSON.stringify(run));
       await Promise.all([
         this.bumpTrap(day, hit.id, 'catch'),
@@ -372,7 +393,8 @@ export class GameService {
     }
     if (samePos(target, m.exit)) {
       run.status = 'escaped';
-      run.score = runScore(run.path, true);
+      run.score =
+        runScore(run.path, true) + markScore(run.marks ?? [], run.traps).points;
       await this.store.set(K.run(day, user), JSON.stringify(run));
       await this.store.zIncrBy(K.lbRunner(isoWeek(day)), user, run.score);
       return {
@@ -388,6 +410,39 @@ export class GameService {
       danger: run.dangers[run.dangers.length - 1]!,
       run: await this.runView(day, run),
     };
+  }
+
+  /**
+   * Toggle a mark on a tile you suspect hides a trap. Marks are private and
+   * only scored when the run ends; the response never says if a mark is right.
+   */
+  async mark(userIn: string | null, at: unknown): Promise<MarkResponse> {
+    const user = this.requireUser(userIn);
+    if (
+      !Array.isArray(at) ||
+      at.length !== 2 ||
+      typeof at[0] !== 'number' ||
+      typeof at[1] !== 'number'
+    ) {
+      throw new GameError(400, 'bad_request', 'at must be [x, y]');
+    }
+    const tile: Pos = [at[0], at[1]];
+    const day = this.day();
+    const run = decode(await this.store.get(K.run(day, user)), isRunRecord);
+    if (!run) throw new GameError(404, 'no_run');
+    if (run.status !== 'active') throw new GameError(409, 'run_over');
+    const marks = run.marks ?? [];
+    const i = marks.findIndex((p) => samePos(p, tile));
+    if (i >= 0) marks.splice(i, 1);
+    else {
+      const err = markError(generateMap(day), tile, run.path);
+      if (err) throw new GameError(400, err);
+      if (marks.length >= MARKS_MAX) throw new GameError(400, 'marks_full');
+      marks.push(tile);
+    }
+    run.marks = marks;
+    await this.store.set(K.run(day, user), JSON.stringify(run));
+    return { marks };
   }
 
   // ---------- trap ----------
