@@ -38,6 +38,13 @@ const audio = (): AudioContext | null => {
     master = ctx.createGain();
     master.gain.value = 0.55;
     master.connect(ctx.destination);
+    // Background tabs throttle timers to ~1s, which would chop the music:
+    // go quiet while hidden and pick up again on return.
+    const c = ctx;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void c.suspend();
+      else if (enabled) void c.resume();
+    });
   } catch {
     ctx = null;
   }
@@ -1285,16 +1292,24 @@ function startAmbient(): void {
   };
 }
 
-/** Pull the music down while a trap sound or prize plays, then bring it back. */
+let duckUntil = 0;
+
+/**
+ * Pull the music down while a trap sound or prize plays, then bring it back.
+ * Overlapping ducks only ever extend the quiet, never cut it short.
+ */
 const duckMusic = (seconds: number): void => {
   const c = audio();
   if (!c || !music) return;
   const t = c.currentTime;
+  const until = Math.max(duckUntil, t + seconds);
+  duckUntil = until;
+  const low = MUSIC_LEVEL * 0.25;
   music.gain.cancelScheduledValues(t);
   music.gain.setValueAtTime(music.gain.value, t);
-  music.gain.linearRampToValueAtTime(MUSIC_LEVEL * 0.25, t + 0.08);
-  music.gain.setValueAtTime(MUSIC_LEVEL * 0.25, t + seconds);
-  music.gain.linearRampToValueAtTime(MUSIC_LEVEL, t + seconds + 0.8);
+  music.gain.linearRampToValueAtTime(low, t + 0.08);
+  music.gain.setValueAtTime(low, until);
+  music.gain.linearRampToValueAtTime(MUSIC_LEVEL, until + 0.8);
 };
 
 function stopAmbient(): void {

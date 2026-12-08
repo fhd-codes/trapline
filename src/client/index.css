@@ -268,6 +268,12 @@ body {
 }
 
 /* ---------- daily spin ---------- */
+.wheel-box {
+  /* Full width on a phone, capped by the height left over so the spin panel
+     fits Reddit's webview. vh first: webviews without dvh keep this one. */
+  width: min(100%, 460px, max(220px, calc(100vh - 355px)));
+  width: min(100%, 460px, max(220px, calc(100dvh - 355px)));
+}
 .spin-ready {
   /* A notification nudge: a short wiggle every few seconds, not a constant buzz. */
   animation: nudge 2.6s var(--ease-out) infinite;

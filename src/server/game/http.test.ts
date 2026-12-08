@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import assert from 'node:assert/strict';
 import { createApi } from './http.ts';
 import { MemoryStore } from './memoryStore.ts';
+import { GameService } from './service.ts';
 import { K } from '../core/keys.ts';
 import { generateMap } from '../core/mapgen.ts';
 import { key, neighbours8, wallSet, type Pos } from '../core/grid.ts';
@@ -777,4 +778,53 @@ test('daily spin: a rare skin is lent for a day or two, worn, then taken back', 
     (await h.post('/api/shop/equip', { id: 'crystal' })).status,
     409
   );
+});
+
+// Regression: review finding (wheel v2) — a spin stored under the old fixed
+// wheel rested on the wrong slice of the new daily wheel.
+test('daily spin: a result from an older wheel layout is matched by prize, not index', async () => {
+  const h = harness();
+  const wheel = dailyWheel(DAY).map((w) => w.slice);
+  const pts = wheel.findIndex((s) => s.kind === 'points');
+  const prize = wheel[pts]!;
+  // Same prize, stale index (one past it); and a prize today's wheel lacks.
+  const wrong = (pts + 1) % wheel.length;
+  await h.store.hSet(K.spin(DAY), {
+    alice: JSON.stringify({ slice: wrong, prize }),
+    bob: JSON.stringify({ slice: 7, prize: { kind: 'points', amount: 500 } }),
+  });
+  const a = (await h.get<SpinResponse>('/api/spin')).body;
+  assert.equal(a.slice, pts);
+  assert.deepEqual(a.wheel[a.slice!], prize);
+  h.as('bob');
+  const b = (await h.get<SpinResponse>('/api/spin')).body;
+  assert.equal(b.slice, null, 'no 500 slice on the new wheel: rest at the top');
+  assert.deepEqual(b.prize, { kind: 'points', amount: 500 });
+  assert.equal(b.ready, false);
+});
+
+// Regression: review finding (wheel v2) — a spin a moment before midnight
+// answered with the next day's wheel, no prize and ready: true.
+test('daily spin: a spin made just before midnight answers for its own day', async () => {
+  const store = new MemoryStore();
+  const before = new Date('2026-12-05T23:59:59.999Z');
+  const after = new Date('2026-12-06T00:00:00.001Z');
+  let calls = 0;
+  // The first clock read (deciding the day) is before midnight; every later
+  // read is after it.
+  const game = new GameService(
+    store,
+    () => (calls++ === 0 ? before : after),
+    undefined,
+    () => rollTo('points').roll
+  );
+  const res = await game.spin('alice');
+  assert.equal(res.ready, false);
+  assert.deepEqual(
+    res.wheel,
+    dailyWheel(DAY).map((w) => w.slice)
+  );
+  assert.equal(res.slice, rollTo('points').slice);
+  assert.deepEqual(res.prize, rollTo('points').prize);
+  assert.equal(res.nextAt, Date.parse('2026-12-06T00:00:00Z'));
 });

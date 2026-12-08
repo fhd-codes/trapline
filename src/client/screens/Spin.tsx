@@ -14,6 +14,10 @@ const SPIN_MS = 6000;
 const MAX_FLICK = 28;
 const SPRING = 700;
 const DAMPING = 13;
+/** A peg touches the pointer within this share of a slice. */
+const CONTACT = 0.3;
+/** Landing spread either side of a slice's centre: always clear of CONTACT. */
+const LAND_JITTER = 0.5 - CONTACT - 0.05;
 
 const rareName = (id: string) =>
   RARE_SKINS.find((s) => s.id === id)?.name ?? id;
@@ -61,10 +65,7 @@ const Wheel = ({
   return (
     // Sized to the screen: the full width on a phone, capped by the height
     // left over so the whole panel fits Reddit's webview without scrolling.
-    <div
-      className="relative mx-auto aspect-square"
-      style={{ width: 'min(100%, 460px, max(220px, calc(100dvh - 355px)))' }}
-    >
+    <div className="wheel-box relative mx-auto aspect-square">
       <svg
         ref={disc}
         viewBox="0 0 200 200"
@@ -239,14 +240,10 @@ export const Spin = ({
   const show = (d: SpinResponse) => {
     latest.current = d;
     setData(d);
-    // Already spun: rest the wheel on today's slice. A new day: fresh wheel.
-    if (d.slice !== null) {
-      setRest(-d.slice * (360 / d.wheel.length));
-      setRevealed(true);
-    } else {
-      setRest(0);
-      setRevealed(false);
-    }
+    // Already spun: rest the wheel on today's slice (or the top, if the
+    // prize isn't on today's layout) and show the prize. A new day: reset.
+    setRest(d.slice !== null ? -d.slice * (360 / d.wheel.length) : 0);
+    setRevealed(d.prize !== null);
     report.current(d, false);
   };
   const showRef = useRef(show);
@@ -295,7 +292,7 @@ export const Spin = ({
    * it snaps back (with a click) as the peg slips past.
    */
   const turn = (from: number, to: number, S: number, done: () => void) => {
-    const contact = S * 0.3;
+    const contact = S * CONTACT;
     const t0 = performance.now();
     let last = t0;
     let lastTick = 0;
@@ -331,7 +328,10 @@ export const Spin = ({
         finished = true;
         done();
       }
-      if (t < 1 || Math.abs(p) > 0.05 || Math.abs(v) > 0.5)
+      // After the wheel stops, let the pointer settle, then end the loop
+      // (and never run longer than a second past the stop).
+      const settling = Math.abs(p) > 0.05 || Math.abs(v) > 0.5;
+      if (t < 1 || (settling && now - t0 < SPIN_MS + 1000))
         frame.current = requestAnimationFrame(step);
       else if (pointer.current) pointer.current.style.transform = '';
     };
@@ -358,8 +358,8 @@ export const Spin = ({
     latest.current = res;
     const S = 360 / res.wheel.length;
     const slice = res.slice ?? 0;
-    // Land inside the slice, clear of its pegs, after six full turns.
-    const jitter = (Math.random() - 0.5) * S * 0.5;
+    // Land inside the slice, clear of the pegs' reach, after six full turns.
+    const jitter = (Math.random() - 0.5) * 2 * S * LAND_JITTER;
     const target = (((-slice * S + jitter - rest) % 360) + 360) % 360;
     const to = rest + 6 * 360 + target;
     if (reduced) reveal(res, to);
