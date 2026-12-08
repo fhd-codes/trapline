@@ -199,3 +199,4 @@ The colour is always paired with the numeral, so colour-blind players lose nothi
 | 2026-12-03 | Initial design system created | /design-consultation from founder/brand.md, the consumer panel, and research on daily-game UI patterns (NYT Games, Wordle) |
 | 2026-12-03 | The memorable thing is "A real person got me" | The founder's choice. The panel's "why care about strangers' traps" objection is answered by making the owner visible |
 | 2026-12-03 | Dark theme, two signal colours | Phone at night; the dungeon mood; you vs. them stays unambiguous |
+| 2026-12-08 | **Shop skins are colourful illustrations** (founder request), a departure from "amber only for you". Guardrails: the board token keeps an amber glow so "you" still reads at a glance; no skin uses Snare Red `#FF4D4D`; skins never colour tiles or numbers. Trap sounds and ambient audio are synthesised (Web Audio), muted with the top-bar speaker, and motion respects `prefers-reduced-motion`. | Founder |

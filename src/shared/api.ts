@@ -1,6 +1,6 @@
 /** Wire types shared by client and server. Positions are [x, y]. */
-import type { SkinId } from './skins';
-export type { SkinId } from './skins';
+import type { ItemId, ItemKind, SkinId, TrapSoundId } from './skins';
+export type { ItemId, ItemKind, SkinId, TrapSoundId } from './skins';
 export type Pos = [number, number];
 
 export type MapView = {
@@ -38,6 +38,8 @@ export type CaughtBy = {
   owner: string;
   name: string;
   catches: number;
+  /** The trap owner's equipped trap sound: plays when this trap catches you. */
+  sound: TrapSoundId;
 };
 
 export type MyTrap = {
@@ -121,7 +123,8 @@ export type ShareResponse = {
 };
 
 export type ShopItem = {
-  id: SkinId;
+  id: ItemId;
+  kind: ItemKind;
   name: string;
   price: number;
   owned: boolean;
@@ -129,6 +132,7 @@ export type ShopItem = {
 export type ShopResponse = {
   points: number;
   equipped: SkinId;
+  equippedSound: TrapSoundId;
   items: ShopItem[];
 };
 

@@ -18,9 +18,15 @@ import type {
 import { SHARE_MESSAGE_MAX } from '../../shared/api.ts';
 import {
   DEFAULT_SKIN,
+  DEFAULT_TRAP_SOUND,
+  isItemId,
   isSkinId,
+  isTrapSoundId,
+  itemKind,
+  itemPrice,
   SKINS,
-  skinPrice,
+  TRAP_SOUNDS,
+  type TrapSoundId,
 } from '../../shared/skins.ts';
 import type { Store } from './store.ts';
 import {
@@ -151,7 +157,17 @@ export class GameService {
     const rec = await this.trapRecord(day, trapId);
     if (!rec) return null;
     const { catches } = await this.stats(day, trapId);
-    return { x: rec.x, y: rec.y, owner: rec.owner, name: rec.name, catches };
+    const sound = trapId.startsWith(HOUSE_PREFIX)
+      ? DEFAULT_TRAP_SOUND
+      : await this.soundOf(rec.owner);
+    return {
+      x: rec.x,
+      y: rec.y,
+      owner: rec.owner,
+      name: rec.name,
+      catches,
+      sound,
+    };
   }
 
   private async runView(day: string, run: RunRecord): Promise<RunView> {
@@ -605,23 +621,40 @@ export class GameService {
     return isSkinId(s) ? s : DEFAULT_SKIN;
   }
 
+  private async soundOf(user: string): Promise<TrapSoundId> {
+    const s = await this.store.hGet(K.trapSound(), user);
+    return isTrapSoundId(s) ? s : DEFAULT_TRAP_SOUND;
+  }
+
   async shop(userIn: string | null): Promise<ShopResponse> {
     const user = this.requireUser(userIn);
-    const [owned, points, equipped] = await Promise.all([
+    const [owned, points, equipped, equippedSound] = await Promise.all([
       this.store.hGetAll(K.owned(user)),
       this.points(user),
       this.skinOf(user),
+      this.soundOf(user),
     ]);
-    return {
-      points,
-      equipped,
-      items: SKINS.map((s) => ({
+    const item =
+      (kind: 'skin' | 'sound') =>
+      (s: { id: SkinId | TrapSoundId; name: string; price: number }) => ({
         id: s.id,
+        kind,
         name: s.name,
         price: s.price,
         owned: s.price === 0 || s.id in owned,
-      })),
+      });
+    return {
+      points,
+      equipped,
+      equippedSound,
+      items: [...SKINS.map(item('skin')), ...TRAP_SOUNDS.map(item('sound'))],
     };
+  }
+
+  private async wear(user: string, id: SkinId | TrapSoundId): Promise<void> {
+    if (itemKind(id) === 'skin')
+      await this.store.hSet(K.equipped(), { [user]: id });
+    else await this.store.hSet(K.trapSound(), { [user]: id });
   }
 
   /**
@@ -631,8 +664,8 @@ export class GameService {
    */
   async buySkin(userIn: string | null, id: unknown): Promise<ShopResponse> {
     const user = this.requireUser(userIn);
-    if (!isSkinId(id)) throw new GameError(400, 'bad_skin');
-    const price = skinPrice(id);
+    if (!isItemId(id)) throw new GameError(400, 'bad_item');
+    const price = itemPrice(id);
     if (price === 0 || (await this.store.hGet(K.owned(user), id)))
       throw new GameError(409, 'owned');
     const left = await this.store.hIncrBy(K.wallet(), user, -price);
@@ -645,17 +678,17 @@ export class GameService {
       await this.store.hIncrBy(K.wallet(), user, price);
       throw new GameError(409, 'owned');
     }
-    // Wear it straight away.
-    await this.store.hSet(K.equipped(), { [user]: id });
+    // Use it straight away.
+    await this.wear(user, id);
     return this.shop(user);
   }
 
   async equipSkin(userIn: string | null, id: unknown): Promise<ShopResponse> {
     const user = this.requireUser(userIn);
-    if (!isSkinId(id)) throw new GameError(400, 'bad_skin');
-    if (skinPrice(id) > 0 && !(await this.store.hGet(K.owned(user), id)))
+    if (!isItemId(id)) throw new GameError(400, 'bad_item');
+    if (itemPrice(id) > 0 && !(await this.store.hGet(K.owned(user), id)))
       throw new GameError(409, 'not_owned');
-    await this.store.hSet(K.equipped(), { [user]: id });
+    await this.wear(user, id);
     return this.shop(user);
   }
 

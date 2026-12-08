@@ -1,6 +1,11 @@
 import type { CaughtBy, RunView } from '../../shared/api';
 import { OwnerChip, PrimaryButton, Stat } from '../components/ui';
 import { useTypeOn } from '../lib/hooks';
+import { SoundIcon } from '../components/SkinIcon';
+import { TRAP_SOUNDS, type TrapSoundId } from '../../shared/skins';
+
+const soundName = (id: TrapSoundId): string =>
+  TRAP_SOUNDS.find((s) => s.id === id)?.name ?? id;
 import { dangerClass, ownerLabel, TRAPS_PER_RUN } from '../lib/rules';
 
 type Props = {
@@ -36,6 +41,13 @@ export const Result = ({ run, caught, streak, hasTrap, onNext }: Props) => {
           <OwnerChip owner={typed || ' '} />
           {caught.name && (
             <p className="text-lg font-semibold">“{caught.name}”</p>
+          )}
+          {caught.sound !== 'snap' && (
+            <p className="text-sm text-text-muted flex items-center gap-1">
+              <SoundIcon sound={caught.sound} className="w-4 h-4" />
+              Their trap went{' '}
+              <b className="text-text">{soundName(caught.sound)}</b>
+            </p>
           )}
           <p className="text-sm text-text-muted">
             <b className="text-accent text-base">{caught.catches}</b> caught

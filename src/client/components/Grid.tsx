@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { MapView, Pos, SkinId } from '../../shared/api';
 import { SkinIcon } from './SkinIcon';
 import { dangerClass } from '../lib/rules';
@@ -34,7 +34,7 @@ const k = (x: number, y: number) => `${x},${y}`;
 /** A mark: "!" in a Snare Red ring. Deliberately not a flag (DESIGN.md). */
 const Mark = () => (
   <span
-    className="flex items-center justify-center w-3/5 h-3/5 rounded-full border-2 border-accent text-accent font-extrabold text-[clamp(0.8rem,4vw,1.1rem)] leading-none"
+    className="mark-pop flex items-center justify-center w-3/5 h-3/5 rounded-full border-2 border-accent text-accent font-extrabold text-[clamp(0.8rem,4vw,1.1rem)] leading-none"
     aria-hidden
   >
     !
@@ -70,7 +70,6 @@ export const Grid = (p: GridProps) => {
       const isWall = walls.has(id);
       const isExit = x === map.exit[0] && y === map.exit[1];
       const isStart = x === map.start[0] && y === map.start[1];
-      const isCur = cur !== undefined && cur[0] === x && cur[1] === y;
       const isCaught =
         p.caught != null && p.caught[0] === x && p.caught[1] === y;
       const seen = visited.get(id);
@@ -132,7 +131,7 @@ export const Grid = (p: GridProps) => {
         cls += 'bg-surface border border-tile-edge';
         content = (
           <span
-            className={`font-extrabold text-[clamp(1rem,5vw,1.5rem)] ${dangerClass(seen)}`}
+            className={`num-pop font-extrabold text-[clamp(1rem,5vw,1.5rem)] ${dangerClass(seen)}`}
           >
             {seen}
           </span>
@@ -182,28 +181,54 @@ export const Grid = (p: GridProps) => {
           onClick={() => tappable && p.onTap?.([x, y])}
         >
           {content}
-          {isCur &&
-            !isCaught &&
-            (p.skin && p.skin !== 'lantern' ? (
-              <span className="lantern lantern-skin" aria-hidden>
-                <SkinIcon skin={p.skin} className="w-full h-full" />
-              </span>
-            ) : (
-              <span className="lantern" aria-hidden />
-            ))}
         </button>
       );
     }
   }
 
+  // One token for the whole board, so it can glide from tile to tile.
+  const caughtHere =
+    cur !== undefined &&
+    p.caught != null &&
+    p.caught[0] === cur[0] &&
+    p.caught[1] === cur[1];
+  const showToken =
+    cur !== undefined &&
+    !caughtHere &&
+    p.mode !== 'place' &&
+    p.mode !== 'reveal';
+
   return (
-    <div
-      role="grid"
-      aria-label={p.label}
-      className="grid gap-1 w-full max-w-[420px] mx-auto"
-      style={{ gridTemplateColumns: `repeat(${map.w}, minmax(0, 1fr))` }}
-    >
-      {cells}
+    <div className="relative w-full max-w-[420px] mx-auto">
+      <div
+        role="grid"
+        aria-label={p.label}
+        className="grid gap-1 w-full"
+        style={{ gridTemplateColumns: `repeat(${map.w}, minmax(0, 1fr))` }}
+      >
+        {cells}
+      </div>
+      {showToken && (
+        <div
+          className="token-track"
+          aria-hidden
+          style={
+            {
+              '--w': map.w,
+              '--x': cur[0],
+              '--y': cur[1],
+            } as CSSProperties
+          }
+        >
+          {p.skin && p.skin !== 'lantern' ? (
+            <span className="lantern lantern-skin">
+              <SkinIcon skin={p.skin} className="w-full h-full" />
+            </span>
+          ) : (
+            <span className="lantern" />
+          )}
+        </div>
+      )}
     </div>
   );
 };

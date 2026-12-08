@@ -19,6 +19,7 @@ import { api, errorCopy } from './lib/api';
 import { askLogin, inReddit, onLocalToast } from './lib/platform';
 import { boardNumber, yesterday } from './lib/rules';
 import { viewFor, type View } from './lib/view';
+import { unlock } from './lib/sound';
 
 const LocalToast = () => {
   const [text, setText] = useState<string | null>(null);
@@ -181,7 +182,10 @@ export const App = () => {
     body = <Reveal day={yesterday(today.day)} onBack={() => setView('home')} />;
 
   return (
-    <main className="min-h-screen flex flex-col items-center gap-3 px-2 pb-6 pt-1">
+    <main
+      className="min-h-screen flex flex-col items-center gap-3 px-2 pb-6 pt-1"
+      onPointerDown={unlock}
+    >
       {today && view !== 'login' && (
         <TopBar
           board={boardNumber(today.day)}
@@ -191,7 +195,11 @@ export const App = () => {
         />
       )}
       {help && <HowTo onClose={closeHelp} />}
-      <div className={help ? 'hidden' : 'contents'}>{body}</div>
+      <div className={help ? 'hidden' : 'contents'}>
+        <div key={view} className="screen-in contents-flex">
+          {body}
+        </div>
+      </div>
       {!inReddit() && <LocalToast />}
     </main>
   );

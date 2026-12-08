@@ -24,10 +24,12 @@ export const K = {
   tutorial: (user: string) => `tutorial:${user}`,
   /** hash username → spendable points (lifetime run scores minus purchases) */
   wallet: () => 'wallet',
-  /** hash skinId → purchase time in ms (hSetNX: one purchase per skin) */
+  /** hash itemId → purchase time in ms (hSetNX: one purchase per item) */
   owned: (user: string) => `skins:${user}`,
   /** hash username → equipped skinId */
   equipped: () => 'skin',
+  /** hash username → equipped trap sound id */
+  trapSound: () => 'trapSound',
 } as const;
 
 export const catchesField = (trapId: string) => `${trapId}:c`;

@@ -11,7 +11,7 @@ import type {
   TrapResponse,
   MarkResponse,
   ShopResponse,
-  SkinId,
+  ItemId,
 } from '../../shared/api';
 
 export class ApiFailure extends Error {
@@ -58,8 +58,8 @@ export const api = {
     post<TrapResponse>('/api/trap', { x, y, name }),
   tutorialDone: () => post<{ ok: true }>('/api/tutorial/done'),
   shop: () => call<ShopResponse>('/api/shop'),
-  buy: (id: SkinId) => post<ShopResponse>('/api/shop/buy', { id }),
-  equip: (id: SkinId) => post<ShopResponse>('/api/shop/equip', { id }),
+  buy: (id: ItemId) => post<ShopResponse>('/api/shop/buy', { id }),
+  equip: (id: ItemId) => post<ShopResponse>('/api/shop/equip', { id }),
   reveal: (day: string) => call<RevealResponse>(`/api/reveal/${day}`),
   leaderboard: (board: Board) =>
     call<LeaderboardResponse>(`/api/leaderboard?board=${board}`),
@@ -86,7 +86,7 @@ export const errorCopy = (err: unknown): string => {
     not_enough_points: 'Not enough points yet.',
     owned: 'You already own that.',
     not_owned: 'Buy it first.',
-    bad_skin: 'That skin is gone.',
+    bad_item: 'That item is gone.',
     name_blocked: 'Pick a kinder name.',
     name_too_long: 'Name: 24 characters max.',
     no_pinned_prompt: 'Add a message to post.',

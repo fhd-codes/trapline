@@ -237,7 +237,7 @@ export const HowTo = ({ onClose }: { onClose: () => void }) => {
           One run a day. New board daily.
         </Row>
         <Row pic={<SkinIcon skin="crown" className="w-9 h-9" />}>
-          Spend points on skins in the <b>Shop</b>.
+          Points buy skins and trap sounds.
         </Row>
       </ul>
 

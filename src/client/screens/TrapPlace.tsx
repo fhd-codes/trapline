@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MapView, Pos } from '../../shared/api';
 import { Grid } from '../components/Grid';
 import { PrimaryButton } from '../components/ui';
+import { sfxArm } from '../lib/sound';
 import { api, errorCopy } from '../lib/api';
 import { toast } from '../lib/platform';
 import { isLegalTrapTile } from '../lib/rules';
@@ -22,6 +23,7 @@ export const TrapPlace = ({
     setBusy(true);
     try {
       await api.placeTrap(sel[0], sel[1], name);
+      sfxArm();
       toast('Trap armed.');
       onArmed();
     } catch (err) {

@@ -321,3 +321,56 @@ test('a bought skin replaces the lantern on the board and shows on the leaderboa
   await expect(token).toHaveClass(/lantern-skin/);
   await expect(token).toHaveCSS('border-radius', '0px');
 });
+
+test('sound toggle is remembered; trap sounds can be previewed and bought; the token glides', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.request.post('/__dev/points?as=dj&n=1000');
+  await page.goto('/game.html?as=dj');
+  await page.getByRole('button', { name: 'Skip' }).click();
+
+  // The token is one element that moves with a transform transition.
+  const track = page.locator('.token-track');
+  await expect(track).toHaveCount(1);
+  const before = await track.evaluate((e) => getComputedStyle(e).transform);
+  expect(
+    await track.evaluate((e) => getComputedStyle(e).transitionDuration)
+  ).not.toBe('0s');
+  await page
+    .getByRole('button', { name: /tap to step/ })
+    .first()
+    .click();
+  await expect
+    .poll(() => track.evaluate((e) => getComputedStyle(e).transform))
+    .not.toBe(before);
+
+  // Mute, reload, still muted.
+  await page.getByRole('button', { name: 'Mute sound' }).click();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Turn sound on' })
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Turn sound on' }).click();
+
+  await playRun(page);
+  await page.getByRole('button', { name: 'Set yours →' }).click();
+  await page.locator('[role=grid] button:not([disabled])').first().click();
+  await page.getByRole('button', { name: 'Arm trap' }).click();
+  await page.getByRole('button', { name: /^Shop/ }).click();
+  await page.getByRole('tab', { name: 'Trap sounds' }).click();
+  await page.getByRole('button', { name: 'Play Boom' }).click();
+  const boom = page.getByRole('listitem').filter({ hasText: 'Boom' });
+  await boom.getByRole('button', { name: 'Buy', exact: true }).click();
+  await expect(boom.getByRole('button', { name: 'Armed' })).toBeVisible();
+  // Buying a sound doesn't change the skin.
+  await page.getByRole('tab', { name: 'Skins' }).click();
+  await expect(
+    page
+      .getByRole('listitem')
+      .filter({ hasText: 'Lantern' })
+      .getByRole('button', { name: 'Wearing' })
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
