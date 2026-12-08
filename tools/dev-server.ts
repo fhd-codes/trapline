@@ -11,6 +11,7 @@
  *   POST /__dev/seed?n=30          add n bot traps for today (bots also run, to make catches)
  *   POST /__dev/time?days=1        move the server clock forward (to test Reveal / streaks)
  *   POST /__dev/points?as=alice&n=500  give a player shop points
+ *   POST /__dev/rand?v=0.99        fix the daily spin's dice (omit v to unfix)
  *   POST /__dev/reset              wipe everything
  */
 import { Hono } from 'hono';
@@ -47,6 +48,9 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
+/** Set by /__dev/rand: fixes every spin's dice so tests can force a rare. */
+let forcedRand: number | null = null;
+
 app.route(
   '/api',
   createApi({
@@ -59,6 +63,7 @@ app.route(
       return `t1_local${comments.length}`;
     },
     now,
+    rand: () => forcedRand ?? Math.random(),
   })
 );
 
@@ -134,6 +139,7 @@ app.post('/__dev/reset', async (c) => {
   store.hashes.clear();
   store.zsets.clear();
   offsetDays = 0;
+  forcedRand = null;
   comments.length = 0;
   await pinToday();
   return c.json({ ok: true });
@@ -145,6 +151,12 @@ app.post('/__dev/points', async (c) => {
   if (!user || !Number.isFinite(n)) return c.json({ error: 'as and n' }, 400);
   const points = await store.hIncrBy(K.wallet(), user, n);
   return c.json({ ok: true, user, points });
+});
+
+app.post('/__dev/rand', (c) => {
+  const v = c.req.query('v');
+  forcedRand = v === undefined ? null : Number(v);
+  return c.json({ ok: true, rand: forcedRand });
 });
 
 app.get('/__dev/comments', (c) => c.json(comments));

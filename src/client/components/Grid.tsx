@@ -18,7 +18,7 @@ export type GridProps = {
   /** Reveal: steps per tile and traps sized by catches. */
   heat?: Record<string, number>;
   traps?: { x: number; y: number; catches: number }[];
-  /** Your token's skin (the shop). Default: the lantern dot. */
+  /** Your token's skin (the shop). Default: the lantern. */
   skin?: SkinId;
   /** Your private marks (suspected traps) during a run. */
   marks?: Pos[];
@@ -220,13 +220,9 @@ export const Grid = (p: GridProps) => {
             } as CSSProperties
           }
         >
-          {p.skin && p.skin !== 'lantern' ? (
-            <span className="lantern lantern-skin">
-              <SkinIcon skin={p.skin} className="w-full h-full" />
-            </span>
-          ) : (
-            <span className="lantern" />
-          )}
+          <span className="lantern lantern-skin">
+            <SkinIcon skin={p.skin ?? 'lantern'} className="w-full h-full" />
+          </span>
         </div>
       )}
     </div>

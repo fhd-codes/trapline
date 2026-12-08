@@ -30,6 +30,10 @@ export const K = {
   equipped: () => 'skin',
   /** hash username → equipped trap sound id */
   trapSound: () => 'trapSound',
+  /** hash username → JSON SpinRecord (one spin per user per day, hSetNX) */
+  spin: (day: string) => `spin:${day}`,
+  /** hash rareSkinId → ms the loan ends (rare skins from the daily spin) */
+  rentals: (user: string) => `rentals:${user}`,
 } as const;
 
 export const catchesField = (trapId: string) => `${trapId}:c`;

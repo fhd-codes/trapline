@@ -10,6 +10,7 @@ import { legalTrapTiles } from '../core/rules.ts';
 import { HOUSE_OWNER } from '../core/sampling.ts';
 import type {
   ShopResponse,
+  SpinResponse,
   ApiError,
   MarkResponse,
   LeaderboardResponse,
@@ -28,6 +29,9 @@ type Harness = ReturnType<typeof harness>;
 
 const harness = (now: Date = NOW) => {
   const store = new MemoryStore();
+  let clock = now;
+  /** Dice for the daily spin: each call takes the next roll (0.5 when empty). */
+  const rolls: number[] = [];
   let user: string | null = 'alice';
   const comments: { parent: string; text: string; as: string }[] = [];
   let commentFails = false;
@@ -43,7 +47,8 @@ const harness = (now: Date = NOW) => {
         comments.push({ parent, text, as: user ?? '?' });
         return `t1_c${comments.length}`;
       },
-      now: () => now,
+      now: () => clock,
+      rand: () => rolls.shift() ?? 0.5,
     })
   );
   const call = async <T>(
@@ -61,6 +66,10 @@ const harness = (now: Date = NOW) => {
   return {
     store,
     comments,
+    rolls,
+    setNow(d: Date) {
+      clock = d;
+    },
     as(u: string | null) {
       user = u;
     },
@@ -653,4 +662,101 @@ test('house traps play the default snap', async () => {
     last = (await h.post<MoveResponse>('/api/run/move', { to: step })).body;
   assert.equal(last?.status, 'dead');
   if (last?.status === 'dead') assert.equal(last.trap.sound, 'snap');
+});
+
+test('daily spin: once a day, pays points, and unlocks again tomorrow', async () => {
+  const h = harness();
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.spinReady,
+    true
+  );
+  const before = await h.get<SpinResponse>('/api/spin');
+  assert.equal(before.body.ready, true);
+  assert.equal(before.body.prize, null);
+  assert.equal(before.body.nextAt, Date.parse('2026-12-06T00:00:00Z'));
+
+  h.rolls.push(0); // first slice: 50 points
+  const spun = await h.post<SpinResponse>('/api/spin');
+  assert.equal(spun.status, 200);
+  assert.deepEqual(spun.body.prize, { kind: 'points', amount: 50 });
+  assert.equal(spun.body.slice, 0);
+  assert.equal(spun.body.ready, false);
+  assert.equal(spun.body.points, 50);
+
+  const again = await h.post<ApiError>('/api/spin');
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error, 'already_spun');
+  const today = await h.get<TodayResponse>('/api/today');
+  assert.equal(today.body.me.spinReady, false);
+  assert.equal(today.body.me.points, 50);
+
+  h.setNow(new Date('2026-12-06T09:00:00Z'));
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.spinReady,
+    true
+  );
+
+  h.as(null);
+  assert.equal((await h.post('/api/spin')).status, 401);
+});
+
+test('daily spin: an empty slice pays nothing', async () => {
+  const h = harness();
+  h.rolls.push(0.25); // 20 + 16 of 100: inside the first empty slice
+  const spun = await h.post<SpinResponse>('/api/spin');
+  assert.deepEqual(spun.body.prize, { kind: 'empty' });
+  assert.equal(spun.body.points, 0);
+});
+
+test('daily spin: a rare skin is lent for a day or two, worn, then taken back', async () => {
+  const h = harness();
+  // The rare slice is 70..72 of 100; then pick the 2nd rare skin, 2 days.
+  h.rolls.push(0.71, 0.5, 0.9);
+  const spun = await h.post<SpinResponse>('/api/spin');
+  assert.deepEqual(spun.body.prize, {
+    kind: 'rare',
+    skin: 'crystal',
+    until: NOW.getTime() + 2 * 86_400_000,
+  });
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.skin,
+    'crystal'
+  );
+  const shop = await h.get<ShopResponse>('/api/shop');
+  const crystal = shop.body.items.find((i) => i.id === 'crystal');
+  assert.equal(crystal?.rare, true);
+  assert.equal(crystal?.owned, true);
+  assert.equal(crystal?.until, NOW.getTime() + 2 * 86_400_000);
+  assert.equal(
+    shop.body.items.find((i) => i.id === 'phoenix')?.owned,
+    false,
+    'other rare skins stay locked'
+  );
+
+  // Rare skins can't be bought, or worn without a loan.
+  assert.equal((await h.post('/api/shop/buy', { id: 'phoenix' })).status, 400);
+  assert.equal(
+    (await h.post('/api/shop/equip', { id: 'phoenix' })).status,
+    409
+  );
+  // Switch away and back while the loan lasts.
+  assert.equal(
+    (await h.post('/api/shop/equip', { id: 'lantern' })).status,
+    200
+  );
+  assert.equal(
+    (await h.post('/api/shop/equip', { id: 'crystal' })).status,
+    200
+  );
+
+  // After the loan: back to the lantern, and it can't be re-equipped.
+  h.setNow(new Date(NOW.getTime() + 2 * 86_400_000 + 1));
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.skin,
+    'lantern'
+  );
+  assert.equal(
+    (await h.post('/api/shop/equip', { id: 'crystal' })).status,
+    409
+  );
 });

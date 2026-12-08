@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { MapView, Pos } from '../../shared/api';
+import type { MapView, Pos, SkinId } from '../../shared/api';
 import { Grid } from '../components/Grid';
-import { PrimaryButton } from '../components/ui';
+import { GhostButton, PrimaryButton } from '../components/ui';
 
 /** 3×3 tap-only practice board. One scripted trap at the top middle. */
 const MAP: MapView = { w: 3, h: 3, start: [0, 1], exit: [2, 1], walls: [] };
@@ -13,9 +13,11 @@ const dangerAt = ([x, y]: Pos): number =>
 export const Tutorial = ({
   onDone,
   onHelp,
+  skin,
 }: {
   onDone: () => void;
   onHelp: () => void;
+  skin: SkinId;
 }) => {
   const [path, setPath] = useState<Pos[]>([MAP.start]);
   const [state, setState] = useState<'play' | 'caught' | 'done'>('play');
@@ -53,6 +55,7 @@ export const Tutorial = ({
           dangers={path.map(dangerAt)}
           caught={state === 'caught' ? TRAP : null}
           onTap={tap}
+          skin={skin}
           label="Practice board"
         />
       </div>
@@ -70,19 +73,11 @@ export const Tutorial = ({
         <PrimaryButton onClick={onDone}>Play today's board</PrimaryButton>
       )}
       {state === 'play' && (
-        <div className="flex gap-6">
-          <button
-            className="text-sm text-text-muted underline cursor-pointer min-h-11"
-            onClick={onHelp}
-          >
-            How to play
-          </button>
-          <button
-            className="text-sm text-text-muted underline cursor-pointer min-h-11"
-            onClick={onDone}
-          >
-            Skip
-          </button>
+        <div className="w-full max-w-[420px] grid grid-cols-2 gap-2">
+          <GhostButton onClick={onHelp}>How to play</GhostButton>
+          <PrimaryButton onClick={onDone} className="px-3 whitespace-nowrap">
+            Skip practice →
+          </PrimaryButton>
         </div>
       )}
     </section>

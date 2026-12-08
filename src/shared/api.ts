@@ -1,6 +1,18 @@
 /** Wire types shared by client and server. Positions are [x, y]. */
-import type { ItemId, ItemKind, SkinId, TrapSoundId } from './skins';
-export type { ItemId, ItemKind, SkinId, TrapSoundId } from './skins';
+import type {
+  ItemId,
+  ItemKind,
+  RareSkinId,
+  SkinId,
+  TrapSoundId,
+} from './skins';
+export type {
+  ItemId,
+  ItemKind,
+  RareSkinId,
+  SkinId,
+  TrapSoundId,
+} from './skins';
 export type Pos = [number, number];
 
 export type MapView = {
@@ -67,6 +79,8 @@ export type TodayResponse = {
     skin: SkinId;
     /** Spendable points: every finished run's score. Spending never touches the leaderboards. */
     points: number;
+    /** Today's daily spin hasn't been used yet. */
+    spinReady: boolean;
   };
 };
 
@@ -128,12 +142,32 @@ export type ShopItem = {
   name: string;
   price: number;
   owned: boolean;
+  /** Spin-only skin: never for sale. */
+  rare?: boolean;
+  /** Rare skins: when your loan of it ends (ms). Only while it's active. */
+  until?: number;
 };
 export type ShopResponse = {
   points: number;
   equipped: SkinId;
   equippedSound: TrapSoundId;
   items: ShopItem[];
+};
+
+export type SpinPrize =
+  | { kind: 'points'; amount: number }
+  | { kind: 'empty' }
+  | { kind: 'rare'; skin: RareSkinId; until: number };
+
+export type SpinResponse = {
+  /** True if today's spin is still unused. */
+  ready: boolean;
+  /** Today's result once spun: the wheel slice and what it gave. */
+  slice: number | null;
+  prize: SpinPrize | null;
+  /** When the next spin unlocks (ms, next UTC midnight). */
+  nextAt: number;
+  points: number;
 };
 
 export type ApiError = { error: string; detail?: string };

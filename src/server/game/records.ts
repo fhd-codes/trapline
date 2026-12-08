@@ -1,4 +1,5 @@
-import type { Pos, RunStatus } from '../../shared/api.ts';
+import type { Pos, RunStatus, SpinPrize } from '../../shared/api.ts';
+import { isRareSkinId } from '../../shared/skins.ts';
 import type { SampledTrap } from '../core/sampling.ts';
 import type { Streak } from '../core/scoring.ts';
 
@@ -86,3 +87,16 @@ export const decode = <T>(
   raw: string | undefined | null,
   guard: (v: unknown) => v is T
 ): T | null => (raw ? decodeOne(raw, guard) : null);
+
+/** Today's daily-spin result: which slice and what it paid. */
+export type SpinRecord = { slice: number; prize: SpinPrize };
+
+export const isSpinRecord = (v: unknown): v is SpinRecord =>
+  isObj(v) &&
+  typeof v.slice === 'number' &&
+  isObj(v.prize) &&
+  (v.prize.kind === 'empty' ||
+    (v.prize.kind === 'points' && typeof v.prize.amount === 'number') ||
+    (v.prize.kind === 'rare' &&
+      isRareSkinId(v.prize.skin) &&
+      typeof v.prize.until === 'number'));

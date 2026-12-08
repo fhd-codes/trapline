@@ -11,6 +11,7 @@ import { GhostButton } from '../components/ui';
 import { api, errorCopy } from '../lib/api';
 import { toast } from '../lib/platform';
 import { playTrapSound, sfxCoin, sfxTap, unlock } from '../lib/sound';
+import { timeLeft } from '../lib/time';
 
 /**
  * Spend points on token skins and trap sounds. Points come from finished
@@ -23,6 +24,12 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<ItemKind>('skin');
   const [fresh, setFresh] = useState<string | null>(null);
+  // Rare loans end on a clock: re-check every 30s so an ended one locks.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -66,7 +73,20 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
     playTrapSound(id);
   };
 
-  const items = (data?.items ?? []).filter((i) => i.kind === tab);
+  const items = (data?.items ?? [])
+    .filter((i) => i.kind === tab)
+    .map((i) =>
+      i.rare && i.owned && (i.until ?? 0) <= now
+        ? {
+            id: i.id,
+            kind: i.kind,
+            name: i.name,
+            price: i.price,
+            owned: false,
+            rare: true,
+          }
+        : i
+    );
   const equippedOf = (i: ShopItem) =>
     i.kind === 'skin' ? data?.equipped === i.id : data?.equippedSound === i.id;
 
@@ -114,6 +134,7 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
         {items.map((item, i) => {
           const on = equippedOf(item);
           const short = !item.owned && (data?.points ?? 0) < item.price;
+          const locked = Boolean(item.rare) && !item.owned;
           return (
             <li
               key={item.id}
@@ -122,7 +143,14 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
                 on ? 'ring-2 ring-primary' : ''
               } ${fresh === item.id ? 'shop-fresh' : ''}`}
             >
-              <span className="shop-art w-16 h-16 rounded-full flex items-center justify-center">
+              {item.rare && (
+                <span className="-mb-1 rounded-full px-2 py-0.5 text-[0.65rem] font-extrabold tracking-[0.08em] text-on-primary bg-gradient-to-r from-[#b57bff] to-[#7af0ff]">
+                  RARE
+                </span>
+              )}
+              <span
+                className={`shop-art w-16 h-16 rounded-full flex items-center justify-center ${item.rare ? 'rare-glow' : ''}`}
+              >
                 {item.kind === 'skin' ? (
                   <SkinIcon skin={item.id as SkinId} className="w-12 h-12" />
                 ) : (
@@ -134,28 +162,34 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
               </span>
               <span className="font-semibold">{item.name}</span>
               <span className="text-sm text-text-muted tabular-nums">
-                {item.price === 0 ? 'Free' : `${item.price} pts`}
+                {item.rare
+                  ? item.until
+                    ? `Yours ${timeLeft(item.until)}`
+                    : 'Daily spin only'
+                  : item.price === 0
+                    ? 'Free'
+                    : `${item.price} pts`}
               </span>
               {item.kind === 'sound' && (
                 <button
                   type="button"
                   onClick={() => preview(item.id as TrapSoundId)}
                   aria-label={`Play ${item.name}`}
-                  className="min-h-11 px-3 text-sm text-text-muted underline cursor-pointer"
+                  className="min-h-9 px-4 rounded-full border border-tile-edge text-sm font-semibold text-text cursor-pointer hover:border-primary active:scale-[0.97] transition-transform focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   ▶ Play
                 </button>
               )}
               <button
                 type="button"
-                disabled={busy || on || short}
+                disabled={busy || on || short || locked}
                 onClick={() => void act(item)}
                 className={`w-full min-h-11 rounded-md font-semibold cursor-pointer disabled:cursor-not-allowed transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-primary ${
                   on
                     ? 'text-primary'
                     : item.owned
                       ? 'border border-tile-edge text-text hover:border-primary'
-                      : short
+                      : short || locked
                         ? 'border border-tile-edge text-text-muted'
                         : 'bg-primary text-on-primary hover:bg-primary-pressed'
                 }`}
@@ -168,9 +202,11 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
                     ? item.kind === 'skin'
                       ? 'Wear'
                       : 'Use'
-                    : short
-                      ? `Need ${item.price - (data?.points ?? 0)}`
-                      : 'Buy'}
+                    : locked
+                      ? 'Spin to win'
+                      : short
+                        ? `Need ${item.price - (data?.points ?? 0)}`
+                        : 'Buy'}
               </button>
             </li>
           );

@@ -267,15 +267,14 @@ test('shop: a finished run fills the wallet; skins can be bought and worn', asyn
 
   await page.getByRole('button', { name: /^Shop/ }).click();
   await expect(page.getByRole('heading', { name: 'SHOP' })).toBeVisible();
-  await expect(page.getByText(`${score}`, { exact: true })).toBeVisible();
+  const wallet = page.locator('.points-glow');
+  await expect(wallet).toHaveText(`${score}`);
   await expect(
     page.getByRole('button', { name: 'Wearing', exact: true })
   ).toBeVisible();
   if (score >= 150) {
     await page.getByRole('button', { name: 'Buy' }).first().click();
-    await expect(
-      page.getByText(`${score - 150}`, { exact: true })
-    ).toBeVisible();
+    await expect(wallet).toHaveText(`${score - 150}`);
     await expect(
       page.getByRole('button', { name: 'Wear', exact: true })
     ).toBeVisible(); // the lantern, now off
@@ -373,4 +372,33 @@ test('sound toggle is remembered; trap sounds can be previewed and bought; the t
       .getByRole('button', { name: 'Wearing' })
   ).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test.afterEach(async ({ request }) => {
+  // The spin test fixes the dice; never let that leak into another test.
+  await request.post('/__dev/rand');
+});
+
+test('daily spin: the button nudges until used; a rare skin lands on the board', async ({
+  page,
+}) => {
+  await page.request.post('/__dev/rand?v=0.71'); // the rare slice
+  await page.goto('/game.html?as=spinner');
+  const spinBtn = page.getByRole('button', { name: /^Daily spin/ });
+  await expect(spinBtn).toHaveClass(/spin-ready/);
+  await spinBtn.click();
+  await expect(page.getByRole('heading', { name: 'DAILY SPIN' })).toBeVisible();
+  await page.getByRole('button', { name: 'Spin', exact: true }).click();
+  await expect(page.getByText(/^RARE: /)).toBeVisible({ timeout: 8000 });
+  await expect(spinBtn).not.toHaveClass(/spin-ready/);
+  await expect(page.getByText(/Next spin in/)).toBeVisible();
+  await page.getByRole('button', { name: '← Back' }).click();
+
+  // The practice board wears it: the character, not a dot.
+  await expect(page.locator('.lantern-skin svg')).toBeVisible();
+  // Spinning again the same day is refused.
+  const again = await page.request.post('/api/spin', {
+    headers: { referer: page.url() },
+  });
+  expect(again.status()).toBe(409);
 });

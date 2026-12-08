@@ -12,20 +12,10 @@ type Props = {
   run: RunView | null;
   onSetTrap: () => void;
   onReveal: () => void;
-  onShop: () => void;
-  points: number;
 };
 
 /** Come-back screen: your trap's catches, comment your catch, Reveal, leaderboards. */
-export const Home = ({
-  user,
-  trap,
-  run,
-  onSetTrap,
-  onReveal,
-  onShop,
-  points,
-}: Props) => {
+export const Home = ({ user, trap, run, onSetTrap, onReveal }: Props) => {
   const catches = useCountUp(trap?.catches ?? 0);
   const next = useNextBoard();
   const [msg, setMsg] = useState('');
@@ -113,9 +103,6 @@ export const Home = ({
       <div className="w-full max-w-[420px] flex gap-2">
         <GhostButton onClick={onReveal} className="flex-1">
           Yesterday's Reveal
-        </GhostButton>
-        <GhostButton onClick={onShop} className="flex-1">
-          Shop · <span className="text-primary tabular-nums">{points}</span>
         </GhostButton>
       </div>
 
