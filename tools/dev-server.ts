@@ -14,6 +14,10 @@
  *   POST /__dev/rand?kind=rare     force today's spin onto a slice kind (rare|empty|points);
  *                                  ?v=0.5 fixes the raw dice; no query unfixes
  *   POST /__dev/reset              wipe everything
+ *
+ * `npm run dev:watch` runs this under `node --watch`: any server code change
+ * restarts it (and clears the in-memory store), so the API never lags behind
+ * a freshly built client. `dev:local` (used by the e2e tests) never restarts.
  */
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';

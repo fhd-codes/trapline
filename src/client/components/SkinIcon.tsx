@@ -330,6 +330,33 @@ const Art = ({ skin, u }: { skin: SkinId; u: string }): ReactNode => {
   }
 };
 
+/**
+ * A skin's art as an SVG group, for drawing inside another SVG (the spin
+ * wheel): centred on (x, y), `size` units across, rotated `rotate` degrees.
+ */
+export const SkinGlyph = ({
+  skin,
+  x,
+  y,
+  size,
+  rotate = 0,
+}: {
+  skin: SkinId;
+  x: number;
+  y: number;
+  size: number;
+  rotate?: number;
+}) => {
+  const u = useId().replace(/:/g, '');
+  return (
+    <g
+      transform={`translate(${x} ${y}) rotate(${rotate}) scale(${size / 24}) translate(-12 -12)`}
+    >
+      <Art skin={skin} u={u} />
+    </g>
+  );
+};
+
 export const SkinIcon = ({
   skin,
   className = 'w-4 h-4',

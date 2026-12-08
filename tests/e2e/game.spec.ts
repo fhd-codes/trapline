@@ -379,20 +379,29 @@ test.afterEach(async ({ request }) => {
   await request.post('/__dev/rand');
 });
 
-test('daily spin: hidden while playing; nudges until used; a rare skin is worn', async ({
+test('daily spin: icons while playing, full row after; nudges until used; a rare skin is worn', async ({
   page,
 }) => {
   await page.request.post('/__dev/rand?kind=rare');
   await page.goto('/game.html?as=spinner');
-  const spinBtn = page.getByRole('button', { name: /^Daily spin/ });
-  const shopBtn = page.getByRole('button', { name: /^Shop/ });
-  // Not on the practice board, not during the run.
+  const row = page.getByRole('navigation');
+  const spinBtn = row.getByRole('button', { name: /^Daily spin/ });
+  const shopBtn = row.getByRole('button', { name: /^Shop/ });
+  // While playing: no full row, just small icons in the top bar.
   await expect(page.getByRole('heading', { name: 'PRACTICE' })).toBeVisible();
-  await expect(spinBtn).toHaveCount(0);
-  await expect(shopBtn).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Daily spin, ready', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Shop', exact: true })
+  ).toBeVisible();
   await page.getByRole('button', { name: /real traps/ }).click();
   await expect(page.getByText('6 traps hidden')).toBeVisible();
-  await expect(spinBtn).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Shop', exact: true })
+  ).toBeVisible();
   await playRun(page);
 
   // After the run it's back, nudging.
@@ -418,4 +427,57 @@ test('daily spin: hidden while playing; nudges until used; a rare skin is worn',
     headers: { referer: page.url() },
   });
   expect(again.status()).toBe(409);
+});
+
+test('the Shop icon mid-run ends the run (after a confirm), scores it, and opens the Shop', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=leaver');
+  await page.getByRole('button', { name: /real traps/ }).click();
+  await expect(page.getByText('6 traps hidden')).toBeVisible();
+  // One safe step (traps never sit next to the start).
+  await page
+    .getByRole('button', { name: /tap to step/ })
+    .first()
+    .click();
+  await expect(page.getByText(/touching you/)).toBeVisible();
+  const shopIcon = page.getByRole('button', { name: 'Shop', exact: true });
+
+  // Keyboard: focus moves into the sheet, Tab stays inside, Escape cancels.
+  await shopIcon.click();
+  await expect(
+    page.getByRole('button', { name: 'End run & open Shop' })
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Keep playing' })
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'End run & open Shop' })
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(shopIcon).toBeFocused();
+
+  // Keep playing: nothing changes.
+  await shopIcon.click();
+  await expect(page.getByRole('dialog')).toContainText('END THIS RUN?');
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /tap to step/ }).first()
+  ).toBeVisible();
+
+  // End it: the Shop opens over a RUN ENDED card, the run's tiles banked.
+  await shopIcon.click();
+  await page.getByRole('button', { name: 'End run & open Shop' }).click();
+  await expect(page.getByRole('heading', { name: 'SHOP' })).toBeVisible();
+  await expect(page.locator('.points-glow')).toHaveText('20');
+  await page.getByRole('button', { name: '← Back' }).click();
+  await expect(page.getByRole('heading', { name: 'RUN ENDED' })).toBeVisible();
+  await expect(page.getByText('You walked out. Points banked.')).toBeVisible();
+  // No second run today.
+  await page.reload();
+  await expect(page.getByText('6 traps hidden')).toHaveCount(0);
 });

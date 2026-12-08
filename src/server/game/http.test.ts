@@ -727,57 +727,111 @@ test('daily spin: an empty slice pays nothing', async () => {
   assert.equal(spun.body.points, 0);
 });
 
-test('daily spin: a rare skin is lent for a day or two, worn, then taken back', async () => {
+test('daily spin: a character slice lends that character for its days, worn, then taken back', async () => {
   const h = harness();
-  // Land on the rare slice; then pick the 2nd rare skin, for 2 days.
-  h.rolls.push(rollTo('rare').roll, 0.5, 0.9);
-  const spun = await h.post<SpinResponse>('/api/spin');
-  assert.deepEqual(spun.body.prize, {
-    kind: 'rare',
-    skin: 'crystal',
-    until: NOW.getTime() + 2 * 86_400_000,
-  });
-  assert.equal(
-    (await h.get<TodayResponse>('/api/today')).body.me.skin,
-    'crystal'
+  const wheel = dailyWheel(DAY);
+  const rares = wheel.flatMap((w, i) =>
+    w.slice.kind === 'rare' ? [{ i, ...w.slice }] : []
   );
+  assert.deepEqual(
+    rares.map((r) => r.days).sort(),
+    [1, 2],
+    'one 1-day and one 2-day character each day'
+  );
+  assert.notEqual(rares[0]!.skin, rares[1]!.skin);
+  // Land on the 2-day character.
+  const two = rares.find((r) => r.days === 2)!;
+  const skin = two.skin;
+  const other = ['phoenix', 'crystal', 'aurora'].find(
+    (id) => !rares.some((r) => r.skin === id)
+  )!;
+  h.rolls.push(rollFor(wheel, two.i));
+  const spun = await h.post<SpinResponse>('/api/spin');
+  assert.equal(spun.body.slice, two.i);
+  const until = NOW.getTime() + 2 * 86_400_000;
+  assert.deepEqual(spun.body.prize, { kind: 'rare', skin, until });
+  assert.equal((await h.get<TodayResponse>('/api/today')).body.me.skin, skin);
   const shop = await h.get<ShopResponse>('/api/shop');
-  const crystal = shop.body.items.find((i) => i.id === 'crystal');
-  assert.equal(crystal?.rare, true);
-  assert.equal(crystal?.owned, true);
-  assert.equal(crystal?.until, NOW.getTime() + 2 * 86_400_000);
+  const lent = shop.body.items.find((i) => i.id === skin);
+  assert.equal(lent?.rare, true);
+  assert.equal(lent?.owned, true);
+  assert.equal(lent?.until, until);
   assert.equal(
-    shop.body.items.find((i) => i.id === 'phoenix')?.owned,
+    shop.body.items.find((i) => i.id === other)?.owned,
     false,
     'other rare skins stay locked'
   );
 
   // Rare skins can't be bought, or worn without a loan.
-  assert.equal((await h.post('/api/shop/buy', { id: 'phoenix' })).status, 400);
-  assert.equal(
-    (await h.post('/api/shop/equip', { id: 'phoenix' })).status,
-    409
-  );
+  assert.equal((await h.post('/api/shop/buy', { id: other })).status, 400);
+  assert.equal((await h.post('/api/shop/equip', { id: other })).status, 409);
   // Switch away and back while the loan lasts.
   assert.equal(
     (await h.post('/api/shop/equip', { id: 'lantern' })).status,
     200
   );
-  assert.equal(
-    (await h.post('/api/shop/equip', { id: 'crystal' })).status,
-    200
-  );
+  assert.equal((await h.post('/api/shop/equip', { id: skin })).status, 200);
 
   // After the loan: back to the lantern, and it can't be re-equipped.
-  h.setNow(new Date(NOW.getTime() + 2 * 86_400_000 + 1));
+  h.setNow(new Date(until + 1));
   assert.equal(
     (await h.get<TodayResponse>('/api/today')).body.me.skin,
     'lantern'
   );
+  assert.equal((await h.post('/api/shop/equip', { id: skin })).status, 409);
+});
+
+test('daily spin: the 1-day character is lent for exactly one day', async () => {
+  const h = harness();
+  const wheel = dailyWheel(DAY);
+  const i = wheel.findIndex(
+    (w) => w.slice.kind === 'rare' && w.slice.days === 1
+  );
+  const slice = wheel[i]!.slice;
+  h.rolls.push(rollFor(wheel, i));
+  const spun = await h.post<SpinResponse>('/api/spin');
+  assert.deepEqual(spun.body.prize, {
+    kind: 'rare',
+    skin: slice.kind === 'rare' ? slice.skin : '',
+    until: NOW.getTime() + 86_400_000,
+  });
+});
+
+// Regression: end a run early (Shop/Spin mid-run) scores it and closes it.
+test('ending a run early banks its score, credits no trap, and blocks more moves', async () => {
+  const h = harness();
+  const start = await h.post<RunStartResponse>('/api/run/start');
+  const [sx, sy] = start.body.run.path[0]!;
+  const m = generateMap(DAY);
+  const walls = wallSet(m);
+  const step = neighbours8(m, [sx, sy]).find((p) => !walls.has(key(p)))!;
+  const moved = await h.post<MoveResponse>('/api/run/move', { to: step });
+  assert.equal(moved.body.status, 'alive');
+
+  const ended = await h.post<{ run: RunView }>('/api/run/end');
+  assert.equal(ended.status, 200);
+  assert.equal(ended.body.run.status, 'ended');
+  assert.equal(ended.body.run.score, 20, 'two tiles, no escape bonus');
+  assert.equal(ended.body.run.killedBy, undefined);
+  const today = await h.get<TodayResponse>('/api/today');
+  assert.equal(today.body.me.points, 20);
+  assert.equal(today.body.me.run?.status, 'ended');
   assert.equal(
-    (await h.post('/api/shop/equip', { id: 'crystal' })).status,
+    (await h.post<ApiError>('/api/run/move', { to: [sx, sy] })).status,
     409
   );
+  assert.equal((await h.post<ApiError>('/api/run/end')).status, 409);
+  // The day's one run is used up, and the trap can now be set.
+  assert.equal((await h.post('/api/run/start')).status, 409);
+  const lb = await h.get<LeaderboardResponse>('/api/leaderboard?board=runner');
+  assert.equal(lb.body.me?.score, 20);
+});
+
+test('ending a run needs a live run and a login', async () => {
+  const h = harness();
+  assert.equal((await h.post('/api/run/end')).status, 404);
+  h.as(null);
+  assert.equal((await h.post('/api/run/end')).status, 401);
 });
 
 // Regression: review finding (wheel v2) — a spin stored under the old fixed
@@ -827,4 +881,64 @@ test('daily spin: a spin made just before midnight answers for its own day', asy
   assert.equal(res.slice, rollTo('points').slice);
   assert.deepEqual(res.prize, rollTo('points').prize);
   assert.equal(res.nextAt, Date.parse('2026-12-06T00:00:00Z'));
+});
+
+// Regression: review finding (end-run) — a finishing move and an end-run
+// racing each other both saw the run active and both paid it.
+test('a run is paid once: a racing finish and end-run cannot both settle it', async () => {
+  // The end-run loses to a trap step that settled first.
+  const h = harness();
+  await h.post('/api/run/start');
+  await h.store.hSet(K.settled(DAY), { alice: 'dead' });
+  assert.equal((await h.post<ApiError>('/api/run/end')).status, 409);
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.points,
+    0,
+    'the losing end-run pays nothing'
+  );
+
+  // A trap step loses to an end-run that settled first.
+  const h2 = harness();
+  h2.as('bob');
+  await h2.post('/api/run/start');
+  const trap = runTraps(h2, 'bob')[0]!;
+  const others = new Set(
+    runTraps(h2, 'bob')
+      .slice(1)
+      .map((t) => key([t.x, t.y]))
+  );
+  const steps = route([trap.x, trap.y], others);
+  for (const s of steps.slice(0, -1))
+    assert.equal(
+      (await h2.post<MoveResponse>('/api/run/move', { to: s })).body.status,
+      'alive'
+    );
+  await h2.store.hSet(K.settled(DAY), { bob: 'ended' });
+  const last = await h2.post<ApiError>('/api/run/move', {
+    to: steps[steps.length - 1],
+  });
+  assert.equal(last.status, 409);
+  assert.equal(last.body.error, 'run_over');
+  assert.equal(
+    (await h2.get<TodayResponse>('/api/today')).body.me.points,
+    0,
+    'no catch score paid'
+  );
+});
+
+// Regression: review finding (end-run) — ending early scored like a catch,
+// so a player facing a trap could bail and deny its owner the catch for free.
+test('ending a run early banks tiles only: no mark points, no mark result', async () => {
+  const h = harness();
+  await h.post('/api/run/start');
+  // Mark every trap: a catch now would score +20 each and the +50 bonus.
+  for (const t of runTraps(h, 'alice'))
+    assert.equal(
+      (await h.post('/api/run/mark', { at: [t.x, t.y] })).status,
+      200
+    );
+  const ended = await h.post<{ run: RunView }>('/api/run/end');
+  assert.equal(ended.body.run.score, 10, 'just the start tile');
+  assert.equal(ended.body.run.markResult, undefined);
+  assert.equal((await h.get<TodayResponse>('/api/today')).body.me.points, 10);
 });

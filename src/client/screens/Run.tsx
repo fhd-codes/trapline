@@ -29,6 +29,8 @@ type Props = {
   onEnd: (run: RunView, caught: CaughtBy | null) => void;
   /** 409: already ran today (e.g. in another tab). Acceptance #1: go Home. */
   onAlreadyPlayed: () => void;
+  /** True while the run is live (started, not yet caught or out). */
+  onLive?: (live: boolean) => void;
 };
 
 /** The live run. It starts (and counts) as soon as the board opens. */
@@ -39,6 +41,7 @@ export const Run = ({
   onStarted,
   onEnd,
   onAlreadyPlayed,
+  onLive,
 }: Props) => {
   const [busy, setBusy] = useState(false);
   const [local, setLocal] = useState<RunView | null>(run);
@@ -47,6 +50,13 @@ export const Run = ({
   const [startFailed, setStartFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const reduced = useReducedMotion();
+  const live = local?.status === 'active';
+  // Tell the app the moment the run goes live or finishes (before the
+  // end-of-run animation), so Spin/Shop never act on a run that isn't live.
+  useEffect(() => {
+    onLive?.(live);
+  }, [live, onLive]);
+  useEffect(() => () => onLive?.(false), [onLive]);
   const starting = useRef(false);
 
   // Start on arrival. The ref stops a second start (StrictMode, re-render);
@@ -149,7 +159,9 @@ export const Run = ({
                 : `${dangerNow} trap${dangerNow > 1 ? 's' : ''} touching you.`
             : local.status === 'dead'
               ? 'Caught.'
-              : 'Out!'}
+              : local.status === 'ended'
+                ? 'Run ended.'
+                : 'Out!'}
       </p>
       <div className="w-full max-w-[420px] flex items-center justify-between text-sm text-text-muted">
         <span>

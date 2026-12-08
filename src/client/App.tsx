@@ -6,7 +6,12 @@ import {
   type ReactNode,
 } from 'react';
 import type { CaughtBy, RunView, TodayResponse } from '../shared/api';
-import { ActionBar, TopBar, PrimaryButton } from './components/ui';
+import {
+  ActionBar,
+  ConfirmLeave,
+  TopBar,
+  PrimaryButton,
+} from './components/ui';
 import { Run } from './screens/Run';
 import { Result } from './screens/Result';
 import { TrapPlace } from './screens/TrapPlace';
@@ -16,8 +21,8 @@ import { Tutorial } from './screens/Tutorial';
 import { HowTo } from './screens/HowTo';
 import { Shop } from './screens/Shop';
 import { Spin } from './screens/Spin';
-import { api, errorCopy } from './lib/api';
-import { askLogin, inReddit, onLocalToast } from './lib/platform';
+import { api, ApiFailure, errorCopy } from './lib/api';
+import { askLogin, inReddit, onLocalToast, toast } from './lib/platform';
 import { boardNumber, yesterday } from './lib/rules';
 import { viewFor, type View } from './lib/view';
 import { unlock } from './lib/sound';
@@ -69,6 +74,47 @@ export const App = () => {
     setHelp(false);
     setPanel(p);
   };
+  // During a live run, Spin and Shop end the run first (after a confirm).
+  const [leaving, setLeaving] = useState<'shop' | 'spin' | null>(null);
+  const [ending, setEnding] = useState(false);
+  // Set by the Run screen: the run has started and isn't caught or out yet.
+  const [runLive, setRunLive] = useState(false);
+  const quickOpen = (p: 'shop' | 'spin') => {
+    if (view !== 'run') openPanel(p);
+    else if (runLive) setLeaving(p);
+    // Starting or finishing: the icons are disabled; ignore a stray tap.
+  };
+  const leaveRun = async () => {
+    const target = leaving;
+    if (!target) return;
+    setEnding(true);
+    try {
+      const { run: ended } = await api.endRun();
+      setFinished(ended);
+      setCaught(null);
+      setView('result');
+      void api
+        .today()
+        .then(setToday)
+        .catch(() => undefined);
+    } catch (err) {
+      if (!(
+        err instanceof ApiFailure &&
+        (err.status === 404 || err.status === 409)
+      )) {
+        toast(errorCopy(err));
+        setEnding(false);
+        return;
+      }
+      // Already over (another tab, or a step that just finished it): show
+      // the real state instead of a board that only looks live.
+      await load();
+    }
+    setEnding(false);
+    setLeaving(null);
+    openPanel(target);
+  };
+
   const closePanel = () => {
     setPanel(null);
     // Points, skin and spin state may have changed: refresh quietly.
@@ -182,6 +228,7 @@ export const App = () => {
             me: { ...today.me, run: r, streak: Math.max(1, today.me.streak) },
           })
         }
+        onLive={setRunLive}
         onAlreadyPlayed={() => void load('home')}
         onEnd={(r, c) => {
           setFinished(r);
@@ -194,6 +241,8 @@ export const App = () => {
           // A run that ends behind the help screen must not stay hidden.
           setHelp(false);
           setPanel(null);
+          // Nor under an "End this run?" sheet: it ended on its own.
+          setLeaving(null);
           setView('result');
         }}
       />
@@ -234,10 +283,28 @@ export const App = () => {
           streak={today.me.streak}
           trapCatches={today.me.trap ? today.me.trap.catches : null}
           onHelp={openHelp}
+          quick={
+            today.user && (view === 'tutorial' || view === 'run')
+              ? {
+                  spinReady: today.me.spinReady && panel !== 'spin',
+                  disabled: view === 'run' && !runLive,
+                  onSpin: () => quickOpen('spin'),
+                  onShop: () => quickOpen('shop'),
+                }
+              : null
+          }
         />
       )}
-      {/* Spin and Shop stay out of the way while you play: not on the
-          practice board, not during a run. */}
+      {leaving && (
+        <ConfirmLeave
+          target={leaving}
+          busy={ending}
+          onConfirm={() => void leaveRun()}
+          onCancel={() => setLeaving(null)}
+        />
+      )}
+      {/* The full Spin/Shop row: home and every screen but play. While you
+          play (practice, a run) they shrink to icons in the top bar. */}
       {today?.user &&
         view !== 'login' &&
         view !== 'tutorial' &&

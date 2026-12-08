@@ -119,11 +119,14 @@ export const sliceFor = (
   wheel: readonly SpinSlice[],
   rec: { slice: number; prize: SpinPrize }
 ): number | null => {
+  const p = rec.prize;
   const same = (s: SpinSlice | undefined) =>
     !!s &&
-    s.kind === rec.prize.kind &&
-    (s.kind !== 'points' ||
-      (rec.prize.kind === 'points' && s.amount === rec.prize.amount));
+    (s.kind === 'empty'
+      ? p.kind === 'empty'
+      : s.kind === 'points'
+        ? p.kind === 'points' && s.amount === p.amount
+        : p.kind === 'rare' && s.skin === p.skin);
   if (same(wheel[rec.slice])) return rec.slice;
   const i = wheel.findIndex(same);
   return i < 0 ? null : i;
@@ -210,7 +213,8 @@ export class GameService {
       marks: run.marks ?? [],
     };
     // Mark results only after the run: during it they would leak trap tiles.
-    if (run.status !== 'active')
+    // An ended run (left early) isn't paid for marks, so it shows none.
+    if (run.status === 'dead' || run.status === 'escaped')
       view.markResult = markScore(run.marks ?? [], run.traps);
     if (run.status === 'dead' && run.killedById) {
       const by = await this.caughtBy(day, run.killedById);
@@ -433,11 +437,17 @@ export class GameService {
       throw new GameError(400, 'marked');
 
     const trapSet = new Set(run.traps.map((t) => key([t.x, t.y])));
+    const hit = run.traps.find((t) => t.x === target[0] && t.y === target[1]);
+    // A finishing step must win the settle, or a racing end-run already did.
+    if (
+      (hit || samePos(target, m.exit)) &&
+      !(await this.settle(day, user, hit ? 'dead' : 'escaped'))
+    )
+      throw new GameError(409, 'run_over');
     run.path.push(target);
     run.dangers.push(danger(m, target, trapSet));
     await this.store.hIncrBy(K.heat(day), key(target), 1);
 
-    const hit = run.traps.find((t) => t.x === target[0] && t.y === target[1]);
     if (hit) {
       run.status = 'dead';
       run.killedById = hit.id;
@@ -723,6 +733,42 @@ export class GameService {
   }
 
   /**
+   * Claim the right to finish (and pay) today's run. Exactly one request
+   * wins: a trap, the exit, or leaving early; any other racing one loses.
+   */
+  private async settle(
+    day: string,
+    user: string,
+    how: 'dead' | 'escaped' | 'ended'
+  ): Promise<boolean> {
+    return (await this.store.hSetNX(K.settled(day), user, how)) === 1;
+  }
+
+  /**
+   * End a live run early: the player left it (to open the Shop or the daily
+   * spin). It banks the tiles walked only: no escape bonus and no mark
+   * points, so walking out never beats being caught, and no trap gets
+   * credit. One run a day still holds: it's over.
+   */
+  async endRun(userIn: string | null): Promise<RunView> {
+    const user = this.requireUser(userIn);
+    const day = this.day();
+    const run = decode(await this.store.get(K.run(day, user)), isRunRecord);
+    if (!run) throw new GameError(404, 'no_run');
+    if (run.status !== 'active') throw new GameError(409, 'run_over');
+    if (!(await this.settle(day, user, 'ended')))
+      throw new GameError(409, 'run_over');
+    run.status = 'ended';
+    run.score = runScore(run.path, false);
+    await this.store.set(K.run(day, user), JSON.stringify(run));
+    await Promise.all([
+      this.store.zIncrBy(K.lbRunner(isoWeek(day)), user, run.score),
+      this.store.hIncrBy(K.wallet(), user, run.score),
+    ]);
+    return this.runView(day, run);
+  }
+
+  /**
    * Buy a skin with points. Points come off first (an atomic decrement), so
    * two quick taps can never spend the same points twice; any failure after
    * that refunds them.
@@ -804,11 +850,9 @@ export class GameService {
     const s = wheel[slice]!.slice;
     let prize: SpinPrize;
     if (s.kind === 'rare') {
-      const pick = RARE_SKINS[Math.floor(this.rand() * RARE_SKINS.length)];
-      const skin = (pick ?? RARE_SKINS[0]).id;
-      const days = this.rand() < 0.5 ? 1 : 2;
-      const from = Math.max(this.nowMs(), await this.loanEnd(user, skin));
-      prize = { kind: 'rare', skin, until: from + days * DAY_MS };
+      // The slice names the character and the loan: what you see is what you win.
+      const from = Math.max(this.nowMs(), await this.loanEnd(user, s.skin));
+      prize = { kind: 'rare', skin: s.skin, until: from + s.days * DAY_MS };
     } else prize = s;
     const rec = JSON.stringify({ slice, prize });
     if ((await this.store.hSetNX(K.spin(day), user, rec)) === 0)

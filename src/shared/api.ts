@@ -25,7 +25,8 @@ export type MapView = {
   walls: Pos[];
 };
 
-export type RunStatus = 'active' | 'dead' | 'escaped';
+/** `ended`: the player left mid-run (Shop or Spin); the run scores what it has. */
+export type RunStatus = 'active' | 'dead' | 'escaped' | 'ended';
 
 /** What the client may see of a run. Never includes unrevealed trap tiles. */
 export type RunView = {
@@ -87,6 +88,7 @@ export type TodayResponse = {
 };
 
 export type RunStartResponse = { run: RunView };
+export type RunEndResponse = { run: RunView };
 
 export type MoveResponse =
   | { status: 'alive'; danger: number; run: RunView }

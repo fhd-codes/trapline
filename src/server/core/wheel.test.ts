@@ -12,11 +12,25 @@ import { pickSlice } from '../../shared/skins.ts';
 
 const DAYS = Array.from({ length: 60 }, (_, i) => addDays('2026-12-01', i));
 
-test('every daily wheel: 16 slices, one rare, 4-6 empty, points under 100', () => {
+test('every daily wheel: 16 slices, two characters (1 and 2 days), 4-6 empty, points under 100', () => {
   for (const day of DAYS) {
     const w = dailyWheel(day);
     assert.equal(w.length, WHEEL_SIZE, day);
-    assert.equal(w.filter((s) => s.slice.kind === 'rare').length, 1, day);
+    const rares = w.flatMap((s) => (s.slice.kind === 'rare' ? [s] : []));
+    assert.equal(rares.length, 2, day);
+    assert.deepEqual(
+      rares.map((r) => (r.slice.kind === 'rare' ? r.slice.days : 0)).sort(),
+      [1, 2],
+      day
+    );
+    assert.notEqual(
+      rares[0]!.slice.kind === 'rare' && rares[0]!.slice.skin,
+      rares[1]!.slice.kind === 'rare' && rares[1]!.slice.skin,
+      `${day}: two different characters`
+    );
+    for (const r of rares)
+      if (r.slice.kind === 'rare')
+        assert.equal(r.weight, RARE_WEIGHT[r.slice.days], day);
     const empty = w.filter((s) => s.slice.kind === 'empty').length;
     assert.ok(empty >= 4 && empty <= 6, `${day}: ${empty} empty`);
     for (const s of w)
@@ -26,11 +40,6 @@ test('every daily wheel: 16 slices, one rare, 4-6 empty, points under 100', () =
       }
     const total = w.reduce((n, s) => n + s.weight, 0);
     assert.ok(Math.abs(total - 100) < 1e-9, `${day}: weights sum ${total}`);
-    assert.equal(
-      w.find((s) => s.slice.kind === 'rare')?.weight,
-      RARE_WEIGHT,
-      'rare stays 1 in 50'
-    );
   }
 });
 
