@@ -66,87 +66,93 @@ const Wheel = ({
     // Sized to the screen: the full width on a phone, capped by the height
     // left over so the whole panel fits Reddit's webview without scrolling.
     <div className="wheel-box relative mx-auto aspect-square">
-      <svg
-        ref={disc}
-        viewBox="0 0 200 200"
-        className="w-full h-full will-change-transform"
-        style={{ transform: `rotate(${rest}deg)` }}
-        aria-hidden
-      >
-        <defs>
-          <linearGradient id="rare-slice" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#b57bff" />
-            <stop offset="1" stopColor="#7af0ff" />
-          </linearGradient>
-        </defs>
-        <circle cx="100" cy="100" r="99" fill="var(--color-tile-edge)" />
-        {wheel.map((slice, i) => {
-          const [x1, y1] = at(i * S - S / 2, 92);
-          const [x2, y2] = at(i * S + S / 2, 92);
-          const ink = sliceInk(slice);
-          // Labels run along the radius, reading outwards to the rim.
-          return (
-            <g key={i}>
-              <path
-                d={`M100 100L${x1} ${y1}A92 92 0 0 1 ${x2} ${y2}z`}
-                fill={sliceFill(slice, i)}
-                stroke="var(--color-tile-edge)"
-                strokeWidth="0.8"
-              />
-              <g transform={`rotate(${i * S - 90} 100 100)`}>
-                {slice.kind === 'rare' ? (
-                  <>
-                    <path
-                      transform="translate(170 100) rotate(90) translate(-7 -7) scale(.58)"
-                      d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"
-                      fill="#ffffff"
-                    />
+      {/* The disc turns inside a round clip: its rotated square corners
+          must never widen the page (a phone would scroll sideways). */}
+      <div className="absolute inset-0 rounded-full overflow-hidden">
+        <svg
+          ref={disc}
+          viewBox="0 0 200 200"
+          className="w-full h-full will-change-transform"
+          style={{ transform: `rotate(${rest}deg)` }}
+          aria-hidden
+        >
+          <defs>
+            <linearGradient id="rare-slice" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#b57bff" />
+              <stop offset="1" stopColor="#7af0ff" />
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="100" r="99" fill="var(--color-tile-edge)" />
+          {wheel.map((slice, i) => {
+            const [x1, y1] = at(i * S - S / 2, 92);
+            const [x2, y2] = at(i * S + S / 2, 92);
+            const ink = sliceInk(slice);
+            // Labels run along the radius, reading outwards to the rim.
+            return (
+              <g key={i}>
+                <path
+                  d={`M100 100L${x1} ${y1}A92 92 0 0 1 ${x2} ${y2}z`}
+                  fill={sliceFill(slice, i)}
+                  stroke="var(--color-tile-edge)"
+                  strokeWidth="0.8"
+                />
+                <g transform={`rotate(${i * S - 90} 100 100)`}>
+                  {slice.kind === 'rare' ? (
+                    <>
+                      <path
+                        transform="translate(170 100) rotate(90) translate(-7 -7) scale(.58)"
+                        d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"
+                        fill="#ffffff"
+                      />
+                      <text
+                        x="160"
+                        y="100"
+                        textAnchor="end"
+                        dominantBaseline="central"
+                        fontSize="9"
+                        fontWeight="800"
+                        fill={ink}
+                      >
+                        RARE
+                      </text>
+                    </>
+                  ) : (
                     <text
-                      x="160"
+                      x="184"
                       y="100"
                       textAnchor="end"
                       dominantBaseline="central"
-                      fontSize="9"
+                      fontSize={slice.kind === 'empty' ? 8.5 : 14}
                       fontWeight="800"
                       fill={ink}
+                      fontFamily={
+                        slice.kind === 'empty'
+                          ? undefined
+                          : 'var(--font-display)'
+                      }
                     >
-                      RARE
+                      {slice.kind === 'empty' ? 'EMPTY' : slice.amount}
                     </text>
-                  </>
-                ) : (
-                  <text
-                    x="184"
-                    y="100"
-                    textAnchor="end"
-                    dominantBaseline="central"
-                    fontSize={slice.kind === 'empty' ? 8.5 : 14}
-                    fontWeight="800"
-                    fill={ink}
-                    fontFamily={
-                      slice.kind === 'empty' ? undefined : 'var(--font-display)'
-                    }
-                  >
-                    {slice.kind === 'empty' ? 'EMPTY' : slice.amount}
-                  </text>
-                )}
+                  )}
+                </g>
               </g>
-            </g>
-          );
-        })}
-        <circle
-          cx="100"
-          cy="100"
-          r="93"
-          fill="none"
-          stroke="var(--color-primary)"
-          strokeWidth="2.5"
-        />
-        {/* Pegs between slices: they flick the pointer as they pass. */}
-        {wheel.map((_, i) => {
-          const [x, y] = at(i * S + S / 2, 93);
-          return <circle key={i} cx={x} cy={y} r="2.4" fill="#fff3d6" />;
-        })}
-      </svg>
+            );
+          })}
+          <circle
+            cx="100"
+            cy="100"
+            r="93"
+            fill="none"
+            stroke="var(--color-primary)"
+            strokeWidth="2.5"
+          />
+          {/* Pegs between slices: they flick the pointer as they pass. */}
+          {wheel.map((_, i) => {
+            const [x, y] = at(i * S + S / 2, 93);
+            return <circle key={i} cx={x} cy={y} r="2.4" fill="#fff3d6" />;
+          })}
+        </svg>
+      </div>
       {/* The hub stays still while the wheel turns under it. */}
       <span className="absolute inset-0 m-auto w-[20%] h-[20%] rounded-full bg-background border-[3px] border-primary flex items-center justify-center shadow-[0_0_18px_rgba(0,0,0,0.6)]">
         <SkinIcon skin="lantern" className="w-3/5 h-3/5" />
