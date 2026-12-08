@@ -66,12 +66,106 @@ body {
   background: none;
   box-shadow: none;
   border-radius: 0;
-  width: 34%;
-  top: 4%;
-  right: 4%;
+  width: 40%;
+  top: 2%;
+  right: 2%;
   filter: drop-shadow(
     0 0 6px color-mix(in srgb, var(--color-primary) 60%, transparent)
   );
+}
+.num-pop {
+  animation: num-pop 260ms var(--ease-out) both;
+}
+@keyframes num-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.mark-pop {
+  animation: mark-pop 300ms var(--ease-out) both;
+}
+@keyframes mark-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-25deg);
+  }
+  60% {
+    transform: scale(1.2) rotate(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+.contents-flex {
+  /* The keyed wrapper that animates each screen in; lays out like <main>. */
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+.screen-in {
+  animation: screen-in 320ms var(--ease-out) both;
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.shop-card {
+  animation: screen-in 360ms var(--ease-out) both;
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+.shop-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.shop-art {
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--color-primary) 18%, transparent),
+    transparent 70%
+  );
+}
+.shop-card:hover .shop-art svg {
+  animation: bob 900ms var(--ease-move) infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translateY(-3px) scale(1.06);
+  }
+}
+.shop-fresh {
+  animation: fresh-glow 900ms var(--ease-out);
+}
+@keyframes fresh-glow {
+  0% {
+    box-shadow: 0 0 0 0
+      color-mix(in srgb, var(--color-primary) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+.points-glow {
+  text-shadow: 0 0 18px
+    color-mix(in srgb, var(--color-primary) 55%, transparent);
 }
 .tile-markable {
   box-shadow: inset 0 0 0 1px var(--color-accent);
@@ -91,6 +185,21 @@ body {
       inset 0 0 0 3px var(--color-primary),
       inset 0 -2px 0 rgba(0, 0, 0, 0.35);
   }
+}
+.token-track {
+  /* One tile-sized box over the grid (4px gaps), moved with transform. */
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc((100% - (var(--w) - 1) * 4px) / var(--w));
+  aspect-ratio: 1;
+  transform: translate(
+    calc(var(--x) * (100% + 4px)),
+    calc(var(--y) * (100% + 4px))
+  );
+  transition: transform 220ms var(--ease-move);
+  pointer-events: none;
+  z-index: 2;
 }
 .lantern {
   position: absolute;
@@ -159,10 +268,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tile-reachable,
   .lantern,
+  .num-pop,
+  .mark-pop,
+  .screen-in,
+  .shop-card,
+  .shop-fresh,
+  .shop-card:hover .shop-art svg,
   .tile-snap,
   .shake,
   .rise {
     animation: none !important;
+  }
+  .token-track {
+    transition: none;
   }
   .lights-out {
     animation: none !important;

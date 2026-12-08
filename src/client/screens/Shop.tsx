@@ -1,15 +1,28 @@
 import { useEffect, useState } from 'react';
-import type { ShopItem, ShopResponse } from '../../shared/api';
-import { SkinIcon } from '../components/SkinIcon';
+import type {
+  ItemKind,
+  ShopItem,
+  ShopResponse,
+  SkinId,
+  TrapSoundId,
+} from '../../shared/api';
+import { SkinIcon, SoundIcon } from '../components/SkinIcon';
 import { GhostButton } from '../components/ui';
 import { api, errorCopy } from '../lib/api';
 import { toast } from '../lib/platform';
+import { playTrapSound, sfxCoin, sfxTap, unlock } from '../lib/sound';
 
-/** Spend points on token skins. Points come from finished runs; the leaderboards never drop. */
+/**
+ * Spend points on token skins and trap sounds. Points come from finished
+ * runs; spending never lowers a leaderboard. A trap sound plays on the
+ * screen of whoever your trap catches.
+ */
 export const Shop = ({ onBack }: { onBack: () => void }) => {
   const [data, setData] = useState<ShopResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<ItemKind>('skin');
+  const [fresh, setFresh] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -29,9 +42,18 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
         ? await api.equip(item.id)
         : await api.buy(item.id);
       setData(next);
-      toast(
-        item.owned ? `${item.name} on.` : `${item.name} bought. Wearing it.`
-      );
+      if (item.owned) {
+        sfxTap();
+        toast(`${item.name} on.`);
+      } else {
+        sfxCoin();
+        setFresh(item.id);
+        toast(
+          item.kind === 'sound'
+            ? `${item.name} bought. Your trap plays it now.`
+            : `${item.name} bought. Wearing it.`
+        );
+      }
     } catch (err) {
       toast(errorCopy(err));
     } finally {
@@ -39,11 +61,20 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const preview = (id: TrapSoundId) => {
+    unlock();
+    playTrapSound(id);
+  };
+
+  const items = (data?.items ?? []).filter((i) => i.kind === tab);
+  const equippedOf = (i: ShopItem) =>
+    i.kind === 'skin' ? data?.equipped === i.id : data?.equippedSound === i.id;
+
   return (
-    <section className="flex flex-col items-center gap-4 w-full max-w-[420px] fade-in">
+    <section className="flex flex-col items-center gap-4 w-full max-w-[420px] screen-in">
       <h2 className="font-display text-2xl">SHOP</h2>
       <p className="text-text-muted text-center">
-        <b className="text-primary text-2xl tabular-nums align-middle">
+        <b className="text-primary text-3xl tabular-nums align-middle points-glow">
           {data?.points ?? '…'}
         </b>{' '}
         points to spend
@@ -51,28 +82,75 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
       <p className="text-xs text-text-muted -mt-2">
         Every run adds its score. Your rank never drops.
       </p>
+
+      <div role="tablist" className="w-full grid grid-cols-2 gap-2">
+        {(['skin', 'sound'] as const).map((k) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => {
+              sfxTap();
+              setTab(k);
+            }}
+            className={`min-h-11 rounded-md font-semibold cursor-pointer border transition-colors duration-150 ${
+              tab === k
+                ? 'border-primary text-primary'
+                : 'border-tile-edge text-text-muted'
+            }`}
+          >
+            {k === 'skin' ? 'Skins' : 'Trap sounds'}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-text-muted -mt-2 text-center">
+        {tab === 'skin'
+          ? 'Your token on the board and the leaderboards.'
+          : 'Plays for whoever your trap catches.'}
+      </p>
+
       {failed && <p className="text-text-muted">Couldn't open the shop.</p>}
       <ul className="w-full grid grid-cols-2 gap-2">
-        {(data?.items ?? []).map((item) => {
-          const on = data?.equipped === item.id;
+        {items.map((item, i) => {
+          const on = equippedOf(item);
           const short = !item.owned && (data?.points ?? 0) < item.price;
           return (
             <li
               key={item.id}
-              className={`rounded-lg bg-surface p-3 flex flex-col items-center gap-2 ${
+              style={{ animationDelay: `${i * 40}ms` }}
+              className={`shop-card rounded-lg bg-surface p-3 flex flex-col items-center gap-2 ${
                 on ? 'ring-2 ring-primary' : ''
-              }`}
+              } ${fresh === item.id ? 'shop-fresh' : ''}`}
             >
-              <SkinIcon skin={item.id} className="w-10 h-10" />
+              <span className="shop-art w-16 h-16 rounded-full flex items-center justify-center">
+                {item.kind === 'skin' ? (
+                  <SkinIcon skin={item.id as SkinId} className="w-12 h-12" />
+                ) : (
+                  <SoundIcon
+                    sound={item.id as TrapSoundId}
+                    className="w-10 h-10"
+                  />
+                )}
+              </span>
               <span className="font-semibold">{item.name}</span>
               <span className="text-sm text-text-muted tabular-nums">
                 {item.price === 0 ? 'Free' : `${item.price} pts`}
               </span>
+              {item.kind === 'sound' && (
+                <button
+                  type="button"
+                  onClick={() => preview(item.id as TrapSoundId)}
+                  aria-label={`Play ${item.name}`}
+                  className="min-h-11 px-3 text-sm text-text-muted underline cursor-pointer"
+                >
+                  ▶ Play
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busy || on || short}
                 onClick={() => void act(item)}
-                className={`w-full min-h-11 rounded-md font-semibold cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-primary ${
+                className={`w-full min-h-11 rounded-md font-semibold cursor-pointer disabled:cursor-not-allowed transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-primary ${
                   on
                     ? 'text-primary'
                     : item.owned
@@ -83,9 +161,13 @@ export const Shop = ({ onBack }: { onBack: () => void }) => {
                 }`}
               >
                 {on
-                  ? 'Wearing'
+                  ? item.kind === 'skin'
+                    ? 'Wearing'
+                    : 'Armed'
                   : item.owned
-                    ? 'Wear'
+                    ? item.kind === 'skin'
+                      ? 'Wear'
+                      : 'Use'
                     : short
                       ? `Need ${item.price - (data?.points ?? 0)}`
                       : 'Buy'}

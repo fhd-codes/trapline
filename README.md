@@ -31,9 +31,15 @@ Every day there's one new 7×7 board, and every trap on it was set by another Re
 
 ### Shop
 - Every finished run's score (path + marks) is also added to your **points**, which you spend in the **Shop** (Home → Shop).
-- Points buy **token skins**: Lantern (free), Candle 150, Torch 300, Firefly 500, Moon 800, Crown 1,500. Your skin replaces the lantern on the board and sits next to your name on both leaderboards.
+- **Skins** (8 illustrated tokens): Lantern (free), Candle 150, Torch 300, Firefly 500, Moon 800, Ghost 1,000, Crown 1,500, Comet 2,000. Your skin replaces the lantern on the board and sits next to your name on both leaderboards.
+- **Trap sounds**: Snap (free), Beep 100, Boing 200, Honk 300, Squeak 300, Boom 400, Gong 600. Each has a ▶ preview. **Your trap sound plays on the screen of whoever your trap catches**, and their result card names it. House traps always Snap.
 - Spending never lowers your leaderboard score. Skins are cosmetic only and change nothing in play.
-- Skins are amber shapes, not colours: in the design system amber means "you", so every player stays readable at a glance.
+- Skins are colourful (DESIGN.md decisions log, 2026-12-08); on the board the token keeps an amber glow so you can always find yourself.
+
+### Sound and motion
+- Every sound is synthesised in the browser (Web Audio): footsteps that tense up as the danger number climbs, mark ticks, an escape chime, a coin sound in the shop, and a quiet dungeon drone with the odd water drip.
+- The speaker in the top bar mutes everything; the choice is remembered.
+- The token glides between tiles, numbers pop in, marks wobble in and screens rise in. All motion switches off under `prefers-reduced-motion`.
 
 ### Fair by design
 - **Every board can be finished.** The server only accepts a trap into your run if a trap-free route to the exit still exists.

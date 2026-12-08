@@ -592,3 +592,65 @@ test('shop: runs earn points, skins cost points, the leaderboard is untouched', 
   h.as(null);
   assert.equal((await h.get('/api/shop')).status, 401);
 });
+
+test("trap sounds: the setter's bought sound plays for whoever their trap catches", async () => {
+  const h = harness();
+  const m = generateMap(DAY);
+  await finishRunByEscaping(h, 'alice');
+  const tile = legalTrapTiles(m).sort((a, b) => b[0] - a[0])[3]!;
+  await h.post('/api/trap', { x: tile[0], y: tile[1] });
+
+  // Alice buys and equips Boom (points granted directly for the test).
+  await h.store.hIncrBy(K.wallet(), 'alice', 1000);
+  const bought = await h.post<ShopResponse>('/api/shop/buy', { id: 'boom' });
+  assert.equal(bought.status, 200);
+  assert.equal(bought.body.equippedSound, 'boom');
+  assert.equal(
+    bought.body.equipped,
+    'lantern',
+    'buying a sound leaves the skin alone'
+  );
+  assert.ok(
+    bought.body.items.some(
+      (i) => i.id === 'boom' && i.kind === 'sound' && i.owned
+    )
+  );
+
+  h.as('bob');
+  await h.post('/api/run/start');
+  const others = new Set(
+    runTraps(h, 'bob')
+      .filter((t) => t.id !== 't:alice')
+      .map((t) => key([t.x, t.y]))
+  );
+  let last: MoveResponse | undefined;
+  for (const step of route(tile, others))
+    last = (await h.post<MoveResponse>('/api/run/move', { to: step })).body;
+  assert.equal(last?.status, 'dead');
+  if (last?.status !== 'dead') return;
+  assert.equal(last.trap.owner, 'alice');
+  assert.equal(last.trap.sound, 'boom');
+  assert.equal(
+    (await h.get<TodayResponse>('/api/today')).body.me.run?.killedBy?.sound,
+    'boom'
+  );
+
+  // Sounds can't be equipped before they're bought.
+  assert.equal((await h.post('/api/shop/equip', { id: 'gong' })).status, 409);
+});
+
+test('house traps play the default snap', async () => {
+  const h = harness();
+  await h.post('/api/run/start');
+  const house = runTraps(h, 'alice')[0]!;
+  const others = new Set(
+    runTraps(h, 'alice')
+      .slice(1)
+      .map((t) => key([t.x, t.y]))
+  );
+  let last: MoveResponse | undefined;
+  for (const step of route([house.x, house.y], others))
+    last = (await h.post<MoveResponse>('/api/run/move', { to: step })).body;
+  assert.equal(last?.status, 'dead');
+  if (last?.status === 'dead') assert.equal(last.trap.sound, 'snap');
+});

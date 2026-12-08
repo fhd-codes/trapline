@@ -13,6 +13,13 @@ import { api, ApiFailure, errorCopy } from '../lib/api';
 import { toast } from '../lib/platform';
 import { useReducedMotion } from '../lib/hooks';
 import { TRAPS_PER_RUN } from '../lib/rules';
+import {
+  playTrapSound,
+  sfxEscape,
+  sfxMark,
+  sfxStep,
+  sfxUnmark,
+} from '../lib/sound';
 
 type Props = {
   map: MapView;
@@ -71,6 +78,8 @@ export const Run = ({
     setBusy(true);
     try {
       const r = await api.mark(at);
+      if (r.marks.length > (local.marks?.length ?? 0)) sfxMark();
+      else sfxUnmark();
       setLocal({ ...local, marks: r.marks });
     } catch (err) {
       toast(errorCopy(err));
@@ -91,7 +100,10 @@ export const Run = ({
       return;
     }
     setLocal(res.run);
+    if (res.status === 'alive') sfxStep(res.danger);
     if (res.status === 'dead') {
+      // The trap owner's sound: what they bought in the shop.
+      playTrapSound(res.trap.sound);
       // The one authored moment: snap red, shake, lights out, card rises.
       if (reduced) {
         setPhase('dark');
@@ -104,6 +116,7 @@ export const Run = ({
       return;
     }
     if (res.status === 'escaped') {
+      sfxEscape();
       setTimeout(() => onEnd(res.run, null), 220);
       return;
     }
