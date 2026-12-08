@@ -75,7 +75,9 @@ export const Tutorial = ({
       {state === 'play' && (
         <div className="w-full max-w-[420px] grid grid-cols-2 gap-2">
           <GhostButton onClick={onHelp}>How to play</GhostButton>
-          <PrimaryButton onClick={onDone}>Skip practice →</PrimaryButton>
+          <PrimaryButton onClick={onDone} className="px-3 whitespace-nowrap">
+            Skip practice →
+          </PrimaryButton>
         </div>
       )}
     </section>
