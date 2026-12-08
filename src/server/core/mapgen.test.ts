@@ -57,5 +57,8 @@ test('house trap tiles depend on the secret seed, not only the day', () => {
 test('no single trap can seal the exit, on any day or safety map', () => {
   for (const m of [...DAYS.map(generateMap), ...SAFETY_MAPS])
     for (const p of legalTrapTiles(m))
-      assert.ok(pathExists(m, new Set([key(p)])), `${key(p)} blocks every route`);
+      assert.ok(
+        pathExists(m, new Set([key(p)])),
+        `${key(p)} blocks every route`
+      );
 });

@@ -10,6 +10,7 @@ import { legalTrapTiles } from '../core/rules.ts';
 import { HOUSE_OWNER } from '../core/sampling.ts';
 import type {
   ApiError,
+  MarkResponse,
   LeaderboardResponse,
   MoveResponse,
   RevealResponse,
@@ -118,7 +119,15 @@ const finishRunByEscaping = async (h: Harness, user: string) => {
   assert.equal(last?.status, 'escaped');
 };
 
-const RUN_KEYS = new Set(['status', 'path', 'dangers', 'score', 'killedBy']);
+const RUN_KEYS = new Set([
+  'status',
+  'path',
+  'dangers',
+  'score',
+  'marks',
+  'markResult',
+  'killedBy',
+]);
 
 test('logged-out players can look but not play', async () => {
   const h = harness();
@@ -163,6 +172,7 @@ test('acceptance #2: no unrevealed trap position reaches the client during a run
     for (const k of Object.keys(run))
       assert.ok(RUN_KEYS.has(k), `unexpected run field ${k}`);
     assert.equal(run.killedBy, undefined);
+    assert.equal(run.markResult, undefined, 'mark results only after the run');
   }
   for (const r of responses)
     assert.ok(!JSON.stringify(r).includes('"traps":['));
@@ -410,4 +420,97 @@ test('tutorial flag persists', async () => {
     (await h.get<TodayResponse>('/api/today')).body.me.tutorialDone,
     true
   );
+});
+
+test('marks: toggle, private, max 6, legal tiles only, and no stepping on one', async () => {
+  const h = harness();
+  const m = generateMap(DAY);
+  assert.equal(
+    (await h.post('/api/run/mark', { at: [3, 3] })).status,
+    404,
+    'no run yet'
+  );
+  await h.post('/api/run/start');
+  const traps = runTraps(h, 'alice');
+  const trapKeys = new Set(traps.map((t) => key([t.x, t.y])));
+  const free = legalTrapTiles(m).filter((p) => !trapKeys.has(key(p)));
+
+  const bad = async (at: unknown, code: string) => {
+    const r = await h.post<ApiError>('/api/run/mark', { at });
+    assert.equal(r.status, 400, code);
+    assert.equal(r.body.error, code);
+  };
+  await bad('x', 'bad_request');
+  await bad(m.start, 'start');
+  await bad(m.exit, 'exit');
+  await bad(m.walls[0], 'wall');
+  await bad([9, 9], 'out_of_bounds');
+
+  // Toggle on and off; the response never says whether a mark is right.
+  const on = await h.post<MarkResponse>('/api/run/mark', { at: free[0] });
+  assert.deepEqual(on.body, { marks: [free[0]] });
+  const off = await h.post<MarkResponse>('/api/run/mark', { at: free[0] });
+  assert.deepEqual(off.body, { marks: [] });
+
+  for (let i = 0; i < 6; i++)
+    assert.equal((await h.post('/api/run/mark', { at: free[i] })).status, 200);
+  await bad(free[6], 'marks_full');
+
+  // A marked neighbour of the start can't be stepped on.
+  const near = neighbours8(m, m.start).find(
+    (p) => !wallSet(m).has(key(p)) && !trapKeys.has(key(p))
+  )!;
+  await h.post('/api/run/mark', { at: free[0] }); // free a slot
+  const marked = await h.post<MarkResponse>('/api/run/mark', { at: near });
+  assert.equal(marked.status, 200);
+  const step = await h.post<ApiError>('/api/run/move', { to: near });
+  assert.equal(step.status, 400);
+  assert.equal(step.body.error, 'marked');
+
+  // Marks never show up for anyone else.
+  h.as('bob');
+  await h.post('/api/run/start');
+  const bobView = await h.get<TodayResponse>('/api/today');
+  assert.deepEqual(bobView.body.me.run?.marks, []);
+});
+
+test('marks score at the end: +20 right, -10 wrong, +50 for all six, never negative', async () => {
+  const h = harness();
+  const m = generateMap(DAY);
+  await h.post('/api/run/start');
+  const traps = runTraps(h, 'alice');
+  assert.equal(traps.length, 6);
+  // Mark all six traps, then escape around them.
+  for (const t of traps) await h.post('/api/run/mark', { at: [t.x, t.y] });
+  const avoid = new Set(traps.map((t) => key([t.x, t.y])));
+  let last: MoveResponse | undefined;
+  for (const s of route(m.exit, avoid))
+    last = (await h.post<MoveResponse>('/api/run/move', { to: s })).body;
+  assert.equal(last?.status, 'escaped');
+  assert.deepEqual(last!.run.markResult, {
+    right: 6,
+    placed: 6,
+    points: 6 * 20 + 50,
+  });
+  const path = last!.run.path;
+  const base =
+    10 * new Set(path.map(key)).size +
+    100 +
+    Math.max(0, 40 - (path.length - 1));
+  assert.equal(last!.run.score, base + 170);
+
+  // Wrong guesses only: mark points floor at 0, path points stay.
+  h.as('carol');
+  await h.post('/api/run/start');
+  const cTraps = new Set(runTraps(h, 'carol').map((t) => key([t.x, t.y])));
+  const wrong = legalTrapTiles(m)
+    .filter((p) => !cTraps.has(key(p)))
+    .slice(0, 3);
+  for (const p of wrong) await h.post('/api/run/mark', { at: p });
+  const wrongKeys = new Set(wrong.map(key));
+  let end: MoveResponse | undefined;
+  for (const s of route(m.exit, new Set([...cTraps, ...wrongKeys])))
+    end = (await h.post<MoveResponse>('/api/run/move', { to: s })).body;
+  assert.equal(end?.status, 'escaped');
+  assert.deepEqual(end!.run.markResult, { right: 0, placed: 3, points: 0 });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   CaughtBy,
   MapView,
@@ -11,6 +11,7 @@ import { PrimaryButton } from '../components/ui';
 import { api, ApiFailure, errorCopy } from '../lib/api';
 import { toast } from '../lib/platform';
 import { useReducedMotion } from '../lib/hooks';
+import { TRAPS_PER_RUN } from '../lib/rules';
 
 type Props = {
   map: MapView;
@@ -21,22 +22,49 @@ type Props = {
   onAlreadyPlayed: () => void;
 };
 
-/** Pre-run board + the live run. The run only starts (and counts) on "Start run". */
+/** The live run. It starts (and counts) as soon as the board opens. */
 export const Run = ({ map, run, onStarted, onEnd, onAlreadyPlayed }: Props) => {
   const [busy, setBusy] = useState(false);
   const [local, setLocal] = useState<RunView | null>(run);
   const [phase, setPhase] = useState<'play' | 'shake' | 'dark'>('play');
+  const [mode, setMode] = useState<'step' | 'mark'>('step');
+  const [startFailed, setStartFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const reduced = useReducedMotion();
+  const starting = useRef(false);
 
-  const start = async () => {
+  // Start on arrival. The ref stops a second start (StrictMode, re-render);
+  // the server also answers a double start with 409.
+  useEffect(() => {
+    if (local || starting.current) return;
+    starting.current = true;
+    api
+      .startRun()
+      .then((r) => {
+        setLocal(r.run);
+        onStarted(r.run);
+      })
+      .catch((err: unknown) => {
+        toast(errorCopy(err));
+        if (err instanceof ApiFailure && err.status === 409) onAlreadyPlayed();
+        else setStartFailed(true);
+      });
+  }, [local, attempt, onStarted, onAlreadyPlayed]);
+
+  const retryStart = () => {
+    starting.current = false;
+    setStartFailed(false);
+    setAttempt((a) => a + 1);
+  };
+
+  const toggleMark = async (at: Pos) => {
+    if (busy || !local) return;
     setBusy(true);
     try {
-      const r = await api.startRun();
-      setLocal(r.run);
-      onStarted(r.run);
+      const r = await api.mark(at);
+      setLocal({ ...local, marks: r.marks });
     } catch (err) {
       toast(errorCopy(err));
-      if (err instanceof ApiFailure && err.status === 409) onAlreadyPlayed();
     } finally {
       setBusy(false);
     }
@@ -79,41 +107,78 @@ export const Run = ({ map, run, onStarted, onEnd, onAlreadyPlayed }: Props) => {
       ? (local.path[local.path.length - 1] ?? null)
       : null;
 
+  const marks = local?.marks ?? [];
+  const active = local?.status === 'active';
+
   return (
     <section
       className={`flex flex-col items-center gap-4 w-full ${phase === 'shake' ? 'shake' : ''} ${phase === 'dark' ? 'lights-out' : ''}`}
     >
       <p className="text-center text-lg min-h-7" aria-live="polite">
         {!local
-          ? 'Cross to the EXIT. Six traps wait.'
-          : local.status === 'active'
-            ? dangerNow === 0
-              ? 'Nothing touching you.'
-              : `${dangerNow} trap${dangerNow > 1 ? 's' : ''} touching you.`
+          ? startFailed
+            ? "Couldn't light the lantern."
+            : 'Lighting lantern…'
+          : active
+            ? mode === 'mark'
+              ? 'Tap tiles you think hide traps.'
+              : dangerNow === 0
+                ? 'Nothing touching you.'
+                : `${dangerNow} trap${dangerNow > 1 ? 's' : ''} touching you.`
             : local.status === 'dead'
               ? 'Caught.'
               : 'Out!'}
       </p>
+      <div className="w-full max-w-[420px] flex items-center justify-between text-sm text-text-muted">
+        <span>
+          <b className="text-accent">{TRAPS_PER_RUN}</b> traps hidden
+        </span>
+        <span aria-label={`${marks.length} of ${TRAPS_PER_RUN} marks placed`}>
+          Marked <b className="text-text">{marks.length}</b>/{TRAPS_PER_RUN}
+        </span>
+      </div>
       <Grid
         map={map}
-        mode={local && local.status === 'active' ? 'run' : 'static'}
+        mode={active ? (mode === 'mark' ? 'mark' : 'run') : 'static'}
         path={local?.path ?? [map.start]}
         dangers={local?.dangers ?? [0]}
+        marks={marks}
         caught={caught}
-        busy={busy}
-        onTap={(p) => void step(p)}
+        busy={busy || !local}
+        onTap={(p) => void (mode === 'mark' ? toggleMark(p) : step(p))}
         label="Today's board"
       />
-      {!local ? (
-        <div className="w-full max-w-[420px] flex flex-col items-center gap-2 pt-1">
-          <PrimaryButton onClick={() => void start()} disabled={busy}>
-            Start run
-          </PrimaryButton>
-          <p className="text-xs text-text-muted">
-            One run a day. Numbers count nearby traps.
-          </p>
-        </div>
+      {startFailed && !local ? (
+        <PrimaryButton onClick={retryStart}>Try again</PrimaryButton>
       ) : (
+        active && (
+          <div
+            role="radiogroup"
+            aria-label="Tap mode"
+            className="w-full max-w-[420px] grid grid-cols-2 rounded-md border border-tile-edge p-1 gap-1"
+          >
+            {(['step', 'mark'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => setMode(m)}
+                className={`min-h-11 rounded-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-primary ${
+                  mode === m
+                    ? m === 'mark'
+                      ? 'bg-accent text-on-accent'
+                      : 'bg-primary text-on-primary'
+                    : 'text-text-muted'
+                }`}
+              >
+                {m === 'step' ? 'Step' : 'Mark trap'}
+              </button>
+            ))}
+          </div>
+        )
+      )}
+      {local && (
         <p className="text-sm text-text-muted">
           Steps {Math.max(0, local.path.length - 1)} · Score {local.score}
         </p>

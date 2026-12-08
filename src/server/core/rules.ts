@@ -12,6 +12,8 @@ import {
 export const TRAPS_PER_RUN = 6;
 export const WEIGHT_CAP_MEDIAN_MULT = 3;
 export const NAME_MAX = 24;
+/** One mark per trap in the run. */
+export const MARKS_MAX = TRAPS_PER_RUN;
 
 export type PlacementError =
   'out_of_bounds' | 'wall' | 'start' | 'exit' | 'near_start';
@@ -46,6 +48,25 @@ export const danger = (
   at: Pos,
   traps: ReadonlySet<string>
 ): number => neighbours8(m, at).filter((n) => traps.has(key(n))).length;
+
+export type MarkError = 'out_of_bounds' | 'wall' | 'start' | 'exit' | 'visited';
+
+/** Where a runner may mark a suspected trap: any unvisited open tile. Null when legal. */
+export const markError = (
+  m: GameMap,
+  p: Pos,
+  visited: readonly Pos[]
+): MarkError | null => {
+  if (!Number.isInteger(p[0]) || !Number.isInteger(p[1]))
+    return 'out_of_bounds';
+  if (p[0] < 0 || p[1] < 0 || p[0] >= m.w || p[1] >= m.h)
+    return 'out_of_bounds';
+  if (wallSet(m).has(key(p))) return 'wall';
+  if (samePos(p, m.start)) return 'start';
+  if (samePos(p, m.exit)) return 'exit';
+  if (visited.some((v) => samePos(v, p))) return 'visited';
+  return null;
+};
 
 export type MoveError = 'not_adjacent' | 'wall' | 'out_of_bounds';
 

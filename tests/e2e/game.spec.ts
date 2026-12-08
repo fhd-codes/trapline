@@ -23,7 +23,6 @@ test('new player: splash → practice → run → result card → set trap → h
   await page.getByRole('button', { name: /Column 3, row 2/ }).click();
   await page.getByRole('button', { name: "Play today's board" }).click();
 
-  await page.getByRole('button', { name: 'Start run' }).click();
   const outcome = await playRun(page);
   if (outcome === 'CAUGHT') {
     // The hero moment: a real owner is named.
@@ -54,38 +53,33 @@ test('acceptance #1: one run a day — reloading never offers a second run', asy
 }) => {
   await page.goto('/game.html?as=once');
   await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Start run' }).click();
   await playRun(page);
   await page.reload();
   await expect(
     page.getByRole('heading', { name: /CAUGHT|ESCAPED/ })
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+  await expect(page.getByText('traps hidden')).toHaveCount(0);
 });
 
-test('acceptance #1: a stale tab that taps Start run gets 409 and lands on Home', async ({
+test('acceptance #1: a stale tab that opens the board after the run gets 409 and lands on Home', async ({
   page,
 }) => {
+  // Tab 1 sits on the practice board; the run hasn't started yet.
   await page.goto('/game.html?as=twotabs');
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('button', { name: 'Start run' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'PRACTICE' })).toBeVisible();
 
   // Same player finishes today's run in another tab.
   const other = await page.context().newPage();
   await other.goto('/game.html?as=twotabs');
-  const skip = other.getByRole('button', { name: 'Skip' });
-  const start = other.getByRole('button', { name: 'Start run' });
-  await expect(skip.or(start)).toBeVisible();
-  if (await skip.isVisible()) await skip.click();
-  await start.click();
+  await other.getByRole('button', { name: 'Skip' }).click();
   await playRun(other);
 
-  // Back in the stale tab: the start is refused and the player is sent Home.
-  await page.getByRole('button', { name: 'Start run' }).click();
+  // Back in the stale tab: the auto-start is refused and the player is sent Home.
+  await page.getByRole('button', { name: 'Skip' }).click();
   await expect(
     page.getByRole('button', { name: 'Set your trap →' })
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start run' })).toHaveCount(0);
+  await expect(page.getByText('traps hidden')).toHaveCount(0);
 });
 
 test('acceptance #9: on a 360px phone every tile is ≥ 44px and the grid fits without scrolling', async ({
@@ -116,7 +110,6 @@ test('acceptance #11: prefers-reduced-motion turns the pulse and shake off', asy
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/game.html?as=calm');
   await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Start run' }).click();
   const anim = await page
     .locator('.tile-reachable')
     .first()
@@ -139,7 +132,6 @@ test('comment my catch posts as the player, under the pinned prompt', async ({
 }) => {
   await page.goto('/game.html?as=sharer');
   await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Start run' }).click();
   await playRun(page);
   await page.getByRole('button', { name: 'Set yours →' }).click();
   await page.locator('[role=grid] button:not([disabled])').first().click();
@@ -163,16 +155,14 @@ test("next day: yesterday's Reveal shows the heatmap and the traps", async ({
   await seed(page, 15);
   await page.goto('/game.html?as=revealer');
   await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Start run' }).click();
   await playRun(page);
   await page.getByRole('button', { name: 'Set yours →' }).click();
   await page.locator('[role=grid] button:not([disabled])').first().click();
   await page.getByRole('button', { name: 'Arm trap' }).click();
   await page.request.post('/__dev/time?days=1');
   await page.reload();
-  // New day: fresh board, streak carried in the top bar.
-  await expect(page.getByRole('button', { name: 'Start run' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start run' }).click();
+  // New day: a fresh run starts on its own; streak carried in the top bar.
+  await expect(page.getByText('traps hidden')).toBeVisible();
   await playRun(page);
   await page.getByRole('button', { name: 'Set yours →' }).click();
   await page.locator('[role=grid] button:not([disabled])').first().click();
@@ -211,7 +201,6 @@ test('How to play opens from practice and mid-run, and the run survives it', asy
   await expect(page.getByRole('heading', { name: 'PRACTICE' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Start run' }).click();
   await page
     .getByRole('button', { name: /tap to step/ })
     .first()
@@ -225,4 +214,35 @@ test('How to play opens from practice and mid-run, and the run survives it', asy
   await expect(page.getByRole('grid', { name: "Today's board" })).toBeHidden();
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText(/Steps 1 ·/)).toBeVisible();
+});
+
+test('the run starts on arrival, shows the trap count, and marks score at the end', async ({
+  page,
+}) => {
+  await page.goto('/game.html?as=marker');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  // No Start button: the run is live as soon as the board shows.
+  await expect(page.getByText('6 traps hidden')).toBeVisible();
+  await expect(page.getByText(/Steps 0 ·/)).toBeVisible();
+
+  // Mark two tiles, unmark one, and check a marked tile can't be stepped on.
+  await page.getByRole('radio', { name: 'Mark trap' }).click();
+  const markable = page.getByRole('button', { name: /tap to mark$/ });
+  await markable.nth(5).click();
+  await expect(page.getByText(/Marked 1\/6/)).toBeVisible();
+  await markable.nth(8).click();
+  await expect(page.getByText(/Marked 2\/6/)).toBeVisible();
+  await page
+    .getByRole('button', { name: /tap to unmark/ })
+    .first()
+    .click();
+  await expect(page.getByText(/Marked 1\/6/)).toBeVisible();
+  await page.getByRole('radio', { name: 'Step' }).click();
+  await expect(
+    page.getByRole('button', { name: /marked.*tap to step/ })
+  ).toHaveCount(0);
+
+  const outcome = await playRun(page);
+  expect(['CAUGHT', 'ESCAPED']).toContain(outcome);
+  await expect(page.getByText(/Marked \d of 6 traps right/)).toBeVisible();
 });

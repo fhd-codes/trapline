@@ -1,7 +1,7 @@
 import type { CaughtBy, RunView } from '../../shared/api';
 import { OwnerChip, PrimaryButton, Stat } from '../components/ui';
 import { useTypeOn } from '../lib/hooks';
-import { dangerClass, ownerLabel } from '../lib/rules';
+import { dangerClass, ownerLabel, TRAPS_PER_RUN } from '../lib/rules';
 
 type Props = {
   run: RunView;
@@ -51,6 +51,14 @@ export const Result = ({ run, caught, streak, hasTrap, onNext }: Props) => {
         </>
       ) : (
         <p className="text-lg">Six traps. None got you.</p>
+      )}
+      {run.markResult && run.markResult.placed > 0 && (
+        <p className="text-sm">
+          Marked <b className="text-accent">{run.markResult.right}</b> of{' '}
+          {TRAPS_PER_RUN} traps right
+          {run.markResult.right === TRAPS_PER_RUN ? ', all of them' : ''}:{' '}
+          <b className="text-primary">+{run.markResult.points}</b>
+        </p>
       )}
       <div className="flex justify-center gap-6 py-2">
         <Stat label="Score" value={run.score} />

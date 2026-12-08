@@ -25,6 +25,8 @@ export type RunRecord = {
   dangers: number[];
   score: number;
   killedById?: string;
+  /** The runner's private marks. Optional: runs stored before marks existed have none. */
+  marks?: Pos[];
 };
 
 type Obj = Record<string, unknown>;
@@ -69,7 +71,8 @@ export const isRunRecord = (v: unknown): v is RunRecord =>
   Array.isArray(v.dangers) &&
   v.dangers.every((d) => typeof d === 'number') &&
   typeof v.score === 'number' &&
-  (v.killedById === undefined || typeof v.killedById === 'string');
+  (v.killedById === undefined || typeof v.killedById === 'string') &&
+  (v.marks === undefined || (Array.isArray(v.marks) && v.marks.every(isPos)));
 
 /** Parse a stored JSON value that must be present; throws when malformed. */
 export const decodeOne = <T>(raw: string, guard: (v: unknown) => v is T): T => {

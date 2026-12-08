@@ -148,6 +148,19 @@ export const HowTo = ({ onClose }: { onClose: () => void }) => {
           </span>
         </Row>
         <Row pic={<Tile kind="wall" />}>Walls block. Go around.</Row>
+        <Row
+          pic={
+            <span className="flex items-center justify-center w-10 aspect-square rounded-sm bg-tile-hidden border border-tile-edge">
+              <span className="flex items-center justify-center w-3/5 h-3/5 rounded-full border-2 border-accent text-accent font-extrabold leading-none">
+                !
+              </span>
+            </span>
+          }
+        >
+          <span>
+            Tap <b>Mark trap</b>, then suspect tiles.
+          </span>
+        </Row>
       </ul>
 
       <Label>The numbers</Label>
@@ -162,6 +175,24 @@ export const HowTo = ({ onClose }: { onClose: () => void }) => {
         <Row pic={<Tile kind="seen" n={2} />}>Two traps touch this tile.</Row>
         <Row pic={<Tile kind="seen" n={3} />}>
           Three or more. Tread carefully.
+        </Row>
+        <Row
+          pic={
+            <span className="font-extrabold text-xl text-accent tabular-nums">
+              +20
+            </span>
+          }
+        >
+          Per right mark. Wrong: −10.
+        </Row>
+        <Row
+          pic={
+            <span className="font-extrabold text-xl text-accent tabular-nums">
+              +50
+            </span>
+          }
+        >
+          All six marked right. Marks stay private.
         </Row>
         <Row
           pic={

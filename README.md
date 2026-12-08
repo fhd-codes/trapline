@@ -7,11 +7,12 @@ Every day there's one new 7×7 board, and every trap on it was set by another Re
 
 ## How to play
 
-1. **Open today's post** and tap **Play (1 min)**. If it's your first time, a 3×3 practice board teaches the rules by tapping. There's nothing to read.
-2. **Start your run.** You begin on the glowing tile on the left. Tap any glowing neighbour (diagonals count) to step there. You get **one run a day**.
+1. **Open today's post** and tap **Play (1 min)**. If it's your first time, a 3×3 practice board teaches the rules by tapping. The **?** in the top bar opens a picture-only How to play screen at any time.
+2. **Your run starts as soon as the board opens.** You begin on the start tile. Tap any glowing neighbour (diagonals count) to step there. The board shows **6 traps hidden**. You get **one run a day**.
 3. **Read the numbers.** Each tile you stand on shows how many of this run's **6 traps** touch it (the 8 tiles around it):
    - `0` (grey) means nothing is next to you.
    - `1` (green), `2` (amber) and `3+` (red) mean that many traps are next to you.
+   - **Mark suspected traps (optional).** Switch to **Mark trap** and tap any unvisited tile to mark it with a red **!** (up to 6). You can't step on a tile you marked. Marks are private: nobody else ever sees them, and they're only scored when your run ends.
 4. **Reach the EXIT** on the right to escape, or step on a trap and get **CAUGHT**. Either way, you see one result card:
    - If you're caught, it names **who set the trap** (u/their-name), the trap's name, and how many players it has caught today.
    - It also shows your score, steps and streak.
@@ -24,6 +25,7 @@ Every day there's one new 7×7 board, and every trap on it was set by another Re
 
 ### Scoring
 - **Run score:** 10 points per different tile you visit. Escaping adds +100, plus up to +40 for a short route (40 minus your moves).
+- **Mark score** (added when the run ends, escaped or caught): +20 per mark on a real trap, −10 per wrong mark, +50 if all 6 traps are marked. The mark total never goes below 0. Your live score leaves marks out, so it can't tell you which marks are right.
 - **Trapper score:** your trap's catches ÷ max(times drawn, 5) × 1000. The floor of 5 stops one lucky catch from topping the board.
 - Both leaderboards are weekly and reset every ISO week.
 

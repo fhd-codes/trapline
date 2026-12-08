@@ -18,9 +18,17 @@ export type RunView = {
   /** Danger number for every visited tile, same order as `path`. */
   dangers: number[];
   score: number;
+  /** Your own marks (suspected traps). Private: never shown to anyone else. */
+  marks: Pos[];
+  /** Only once the run is over: how your marks scored. Hidden while active. */
+  markResult?: MarkResult;
   /** Only once dead: the trap that caught you. */
   killedBy?: CaughtBy;
 };
+
+export type MarkResult = { right: number; placed: number; points: number };
+
+export type MarkResponse = { marks: Pos[] };
 
 export type CaughtBy = {
   x: number;
