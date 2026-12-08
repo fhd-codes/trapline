@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@800&display=swap" rel="stylesheet"><style>
+body{margin:0;width:1920px;height:384px;background:#14161C;overflow:hidden;position:relative;font-family:Inter,sans-serif}
+.bg{position:absolute;inset:-60px;display:grid;grid-template-columns:repeat(30,64px);gap:10px;transform:rotate(-6deg);opacity:.55}
+.bg div{height:64px;border-radius:10px;background:#1E2129;border:2px solid #2A2E38}
+.bg .x{background:#FF4D4D;border-color:#FF4D4D;opacity:.8}.bg .me{background:#FFB547;box-shadow:0 0 30px #FFB547}
+.fade{position:absolute;inset:0;background:radial-gradient(ellipse 45% 70% at 50% 50%,#14161Cf2 40%,#14161C00)}
+.c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+h1{font:400 112px Bungee,sans-serif;color:#FFB547;margin:0;line-height:1}
+p{font-size:34px;color:#F2EDE4;margin:18px 0 0}
+</style></head><body><div class="bg" id="b"></div><div class="fade"></div>
+<div class="c"><h1>TRAPLINE</h1><p>Survive today's traps. Leave one for tomorrow.</p></div>
+<script>const b=document.getElementById('b');for(let i=0;i<300;i++){const d=document.createElement('div');const r=(i*37)%23;if(r==0)d.className='x';if(i==97||i==232)d.className='me';b.appendChild(d)}</script></body></html>
