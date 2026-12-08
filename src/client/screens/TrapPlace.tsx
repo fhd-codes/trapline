@@ -35,6 +35,7 @@ export const TrapPlace = ({
       <div className="text-center">
         <h2 className="font-display text-2xl text-accent">SET YOUR TRAP</h2>
         <p className="text-text-muted">Where will Reddit step?</p>
+        <p className="text-sm text-text-muted">Runners step diagonally too.</p>
       </div>
       <Grid
         map={map}

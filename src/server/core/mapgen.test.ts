@@ -8,7 +8,8 @@ import {
   HOUSE_CANDIDATES,
 } from './mapgen.ts';
 import { addDays } from './dates.ts';
-import { trapPlacementError } from './rules.ts';
+import { legalTrapTiles, trapPlacementError } from './rules.ts';
+import { key, pathExists } from './grid.ts';
 
 const DAYS = Array.from({ length: 365 }, (_, i) => addDays('2026-12-01', i));
 
@@ -51,4 +52,10 @@ test('house trap tiles depend on the secret seed, not only the day', () => {
   const a = houseTrapTiles(m, 'seed-a');
   const b = houseTrapTiles(m, 'seed-b');
   assert.notDeepEqual(a, b);
+});
+
+test('no single trap can seal the exit, on any day or safety map', () => {
+  for (const m of [...DAYS.map(generateMap), ...SAFETY_MAPS])
+    for (const p of legalTrapTiles(m))
+      assert.ok(pathExists(m, new Set([key(p)])), `${key(p)} blocks every route`);
 });
