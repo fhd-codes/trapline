@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import type { SpinPrize, SpinResponse } from '../../shared/api';
-import { RARE_SKINS, SPIN_WHEEL } from '../../shared/skins';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import type { SpinPrize, SpinResponse, SpinSlice } from '../../shared/api';
+import { RARE_SKINS } from '../../shared/skins';
 import { SkinIcon } from '../components/SkinIcon';
 import { GhostButton, PrimaryButton } from '../components/ui';
 import { api, errorCopy } from '../lib/api';
@@ -9,8 +9,15 @@ import { sfxEmpty, sfxTick, sfxWin, unlock } from '../lib/sound';
 import { useReducedMotion } from '../lib/hooks';
 import { timeLeft } from '../lib/time';
 
-const SLICE = 360 / SPIN_WHEEL.length;
-const SPIN_MS = 4200;
+const SPIN_MS = 6000;
+/** Pointer physics: how far a peg pushes it, and its spring back. */
+const MAX_FLICK = 28;
+const SPRING = 700;
+const DAMPING = 13;
+/** A peg touches the pointer within this share of a slice. */
+const CONTACT = 0.3;
+/** Landing spread either side of a slice's centre: always clear of CONTACT. */
+const LAND_JITTER = 0.5 - CONTACT - 0.05;
 
 const rareName = (id: string) =>
   RARE_SKINS.find((s) => s.id === id)?.name ?? id;
@@ -21,147 +28,192 @@ const at = (deg: number, r: number) => {
   return [100 + r * Math.sin(a), 100 - r * Math.cos(a)] as const;
 };
 
-const Wheel = ({ angle }: { angle: number }) => (
-  <div className="relative w-full max-w-[280px] aspect-square mx-auto">
-    <svg
-      viewBox="0 0 200 200"
-      className="wheel w-full h-full"
-      style={{ transform: `rotate(${angle}deg)` }}
-      aria-hidden
-    >
-      <defs>
-        <linearGradient id="rare-slice" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#b57bff" />
-          <stop offset="1" stopColor="#7af0ff" />
-        </linearGradient>
-      </defs>
-      {SPIN_WHEEL.map(({ slice }, i) => {
-        const [x1, y1] = at(i * SLICE - SLICE / 2, 92);
-        const [x2, y2] = at(i * SLICE + SLICE / 2, 92);
-        const big = slice.kind === 'points' && slice.amount >= 500;
-        const fill =
-          slice.kind === 'rare'
-            ? 'url(#rare-slice)'
-            : big
-              ? 'var(--color-primary)'
-              : i % 2
-                ? 'var(--color-surface)'
-                : 'var(--color-tile-hidden)';
-        const ink =
-          slice.kind === 'empty'
-            ? 'var(--color-text-muted)'
-            : big || slice.kind === 'rare'
-              ? 'var(--color-on-primary)'
-              : 'var(--color-primary)';
-        const [tx, ty] = at(i * SLICE, 64);
-        return (
-          <g key={i}>
-            <path
-              d={`M100 100L${x1} ${y1}A92 92 0 0 1 ${x2} ${y2}z`}
-              fill={fill}
-              stroke="var(--color-background)"
-              strokeWidth="1.5"
-            />
-            <g transform={`rotate(${i * SLICE} ${tx} ${ty})`}>
-              {slice.kind === 'rare' ? (
-                <>
-                  <path
-                    transform={`translate(${tx - 9} ${ty - 16}) scale(.75)`}
-                    d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"
-                    fill="#ffffff"
-                  />
-                  <text
-                    x={tx}
-                    y={ty + 12}
-                    textAnchor="middle"
-                    fontSize="9"
-                    fontWeight="800"
-                    fill={ink}
-                  >
-                    RARE
-                  </text>
-                </>
-              ) : (
-                <text
-                  x={tx}
-                  y={ty + 5}
-                  textAnchor="middle"
-                  fontSize={slice.kind === 'empty' ? 10 : 15}
-                  fontWeight="800"
-                  fill={ink}
-                  fontFamily="var(--font-display)"
-                >
-                  {slice.kind === 'empty' ? 'EMPTY' : slice.amount}
-                </text>
-              )}
-            </g>
-          </g>
-        );
-      })}
-      <circle
-        cx="100"
-        cy="100"
-        r="93"
-        fill="none"
-        stroke="var(--color-primary)"
-        strokeWidth="3"
-      />
-      {SPIN_WHEEL.map((_, i) => {
-        const [x, y] = at(i * SLICE + SLICE / 2, 93);
-        return <circle key={i} cx={x} cy={y} r="2.6" fill="#fff3d6" />;
-      })}
-    </svg>
-    {/* The hub and pointer stay still while the wheel turns under them. */}
-    <span className="absolute inset-0 m-auto w-[22%] h-[22%] rounded-full bg-background border-[3px] border-primary flex items-center justify-center">
-      <SkinIcon skin="lantern" className="w-3/5 h-3/5" />
-    </span>
-    <svg
-      viewBox="0 0 24 24"
-      className="wheel-pointer absolute left-1/2 -translate-x-1/2 -top-2 w-8 h-8"
-      aria-hidden
-    >
-      <path d="M4 3h16l-8 17z" fill="var(--color-text)" />
-    </svg>
-  </div>
-);
+/** Slow, smooth stop: fast at first, easing out over the whole spin. */
+const easeOut = (t: number) => 1 - (1 - t) ** 4;
+
+const sliceFill = (s: SpinSlice, i: number) =>
+  s.kind === 'rare'
+    ? 'url(#rare-slice)'
+    : s.kind === 'empty'
+      ? 'var(--color-background)'
+      : s.amount >= 75
+        ? 'var(--color-primary)'
+        : i % 2
+          ? 'var(--color-surface)'
+          : 'var(--color-tile-hidden)';
+
+const sliceInk = (s: SpinSlice) =>
+  s.kind === 'empty'
+    ? 'var(--color-text-muted)'
+    : s.kind === 'rare' || s.amount >= 75
+      ? 'var(--color-on-primary)'
+      : 'var(--color-primary)';
+
+const Wheel = ({
+  wheel,
+  rest,
+  disc,
+  pointer,
+}: {
+  wheel: SpinSlice[];
+  rest: number;
+  disc: RefObject<SVGSVGElement | null>;
+  pointer: RefObject<SVGSVGElement | null>;
+}) => {
+  const n = Math.max(1, wheel.length);
+  const S = 360 / n;
+  return (
+    // Sized to the screen: the full width on a phone, capped by the height
+    // left over so the whole panel fits Reddit's webview without scrolling.
+    <div className="wheel-box relative mx-auto aspect-square">
+      {/* The disc turns inside a round clip: its rotated square corners
+          must never widen the page (a phone would scroll sideways). */}
+      <div className="absolute inset-0 rounded-full overflow-hidden">
+        <svg
+          ref={disc}
+          viewBox="0 0 200 200"
+          className="w-full h-full will-change-transform"
+          style={{ transform: `rotate(${rest}deg)` }}
+          aria-hidden
+        >
+          <defs>
+            <linearGradient id="rare-slice" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#b57bff" />
+              <stop offset="1" stopColor="#7af0ff" />
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="100" r="99" fill="var(--color-tile-edge)" />
+          {wheel.map((slice, i) => {
+            const [x1, y1] = at(i * S - S / 2, 92);
+            const [x2, y2] = at(i * S + S / 2, 92);
+            const ink = sliceInk(slice);
+            // Labels run along the radius, reading outwards to the rim.
+            return (
+              <g key={i}>
+                <path
+                  d={`M100 100L${x1} ${y1}A92 92 0 0 1 ${x2} ${y2}z`}
+                  fill={sliceFill(slice, i)}
+                  stroke="var(--color-tile-edge)"
+                  strokeWidth="0.8"
+                />
+                <g transform={`rotate(${i * S - 90} 100 100)`}>
+                  {slice.kind === 'rare' ? (
+                    <>
+                      <path
+                        transform="translate(170 100) rotate(90) translate(-7 -7) scale(.58)"
+                        d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"
+                        fill="#ffffff"
+                      />
+                      <text
+                        x="160"
+                        y="100"
+                        textAnchor="end"
+                        dominantBaseline="central"
+                        fontSize="9"
+                        fontWeight="800"
+                        fill={ink}
+                      >
+                        RARE
+                      </text>
+                    </>
+                  ) : (
+                    <text
+                      x="184"
+                      y="100"
+                      textAnchor="end"
+                      dominantBaseline="central"
+                      fontSize={slice.kind === 'empty' ? 8.5 : 14}
+                      fontWeight="800"
+                      fill={ink}
+                      fontFamily={
+                        slice.kind === 'empty'
+                          ? undefined
+                          : 'var(--font-display)'
+                      }
+                    >
+                      {slice.kind === 'empty' ? 'EMPTY' : slice.amount}
+                    </text>
+                  )}
+                </g>
+              </g>
+            );
+          })}
+          <circle
+            cx="100"
+            cy="100"
+            r="93"
+            fill="none"
+            stroke="var(--color-primary)"
+            strokeWidth="2.5"
+          />
+          {/* Pegs between slices: they flick the pointer as they pass. */}
+          {wheel.map((_, i) => {
+            const [x, y] = at(i * S + S / 2, 93);
+            return <circle key={i} cx={x} cy={y} r="2.4" fill="#fff3d6" />;
+          })}
+        </svg>
+      </div>
+      {/* The hub stays still while the wheel turns under it. */}
+      <span className="absolute inset-0 m-auto w-[20%] h-[20%] rounded-full bg-background border-[3px] border-primary flex items-center justify-center shadow-[0_0_18px_rgba(0,0,0,0.6)]">
+        <SkinIcon skin="lantern" className="w-3/5 h-3/5" />
+      </span>
+      {/* The pointer: a flapper hinged at its pin, pushed by each peg. */}
+      <svg
+        ref={pointer}
+        viewBox="0 0 24 40"
+        className="absolute left-1/2 top-[-5%] w-[9%] -ml-[4.5%] wheel-pointer"
+        style={{ transformOrigin: '50% 17.5%' }}
+        aria-hidden
+      >
+        <path
+          d="M6 8.5C6 5 18 5 18 8.5L12.8 37.5a.8.8 0 0 1-1.6 0z"
+          fill="var(--color-text)"
+        />
+        <circle cx="12" cy="7" r="5.2" fill="var(--color-primary)" />
+        <circle cx="12" cy="7" r="2" fill="var(--color-background)" />
+      </svg>
+    </div>
+  );
+};
 
 const Prize = ({ prize }: { prize: SpinPrize }) => {
   if (prize.kind === 'points')
     return (
-      <p className="prize-pop text-center">
-        <b className="block font-display text-4xl text-primary points-glow">
+      <p className="prize-pop text-center leading-tight">
+        <b className="font-display text-4xl text-primary points-glow">
           +{prize.amount}
-        </b>
-        <span className="text-text-muted">points, in your wallet.</span>
+        </b>{' '}
+        <span className="text-text-muted">points</span>
       </p>
     );
   if (prize.kind === 'empty')
     return (
-      <p className="prize-pop text-center">
+      <p className="prize-pop text-center leading-tight">
         <b className="block font-display text-2xl">EMPTY</b>
-        <span className="text-text-muted">
-          Nothing today. Spin again tomorrow.
-        </span>
+        <span className="text-text-muted">The wheel spins again tomorrow.</span>
       </p>
     );
   return (
-    <div className="prize-pop flex flex-col items-center gap-1 text-center">
-      <span className="rare-glow w-24 h-24 rounded-full flex items-center justify-center">
-        <SkinIcon skin={prize.skin} className="w-16 h-16" />
+    <div className="prize-pop flex items-center gap-3">
+      <span className="rare-glow w-16 h-16 shrink-0 rounded-full flex items-center justify-center">
+        <SkinIcon skin={prize.skin} className="w-12 h-12" />
       </span>
-      <b className="font-display text-2xl">
-        RARE: {rareName(prize.skin).toUpperCase()}
-      </b>
-      <span className="text-text-muted">
-        Yours for {timeLeft(prize.until)}. Wearing it now.
+      <span className="flex flex-col leading-tight">
+        <b className="font-display text-xl">
+          RARE: {rareName(prize.skin).toUpperCase()}
+        </b>
+        <span className="text-text-muted text-sm">
+          Yours for {timeLeft(prize.until)}. Wearing it now.
+        </span>
       </span>
     </div>
   );
 };
 
 /**
- * The daily spin: one free spin per day. Most slices pay points, two are
- * empty, and one in fifty lends you a rare skin for a day or two.
+ * The daily spin: one free spin per day on a wheel that changes every day.
+ * Points (all under 100), empty slices, and a 1-in-50 rare skin lent for a
+ * day or two.
  *
  * `onStatus` keeps the app in step: `fresh` is true only for a spin just
  * made here (so a rare skin goes on), false for a status refresh.
@@ -176,11 +228,13 @@ export const Spin = ({
   const reduced = useReducedMotion();
   const [data, setData] = useState<SpinResponse | null>(null);
   const [failed, setFailed] = useState(false);
-  const [angle, setAngle] = useState(0);
+  const [rest, setRest] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [, tick] = useState(0);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const disc = useRef<SVGSVGElement | null>(null);
+  const pointer = useRef<SVGSVGElement | null>(null);
+  const frame = useRef(0);
   const report = useRef(onStatus);
   const latest = useRef<SpinResponse | null>(null);
   // A spin the server has paid but the wheel hasn't shown yet.
@@ -192,11 +246,10 @@ export const Spin = ({
   const show = (d: SpinResponse) => {
     latest.current = d;
     setData(d);
-    // Already spun: rest the wheel on today's slice. A new day: fresh wheel.
-    if (d.slice !== null) {
-      setAngle(-d.slice * SLICE);
-      setRevealed(true);
-    } else setRevealed(false);
+    // Already spun: rest the wheel on today's slice (or the top, if the
+    // prize isn't on today's layout) and show the prize. A new day: reset.
+    setRest(d.slice !== null ? -d.slice * (360 / d.wheel.length) : 0);
+    setRevealed(d.prize !== null);
     report.current(d, false);
   };
   const showRef = useRef(show);
@@ -214,20 +267,82 @@ export const Spin = ({
     void refresh();
     const clock = setInterval(() => {
       tick((n) => n + 1);
-      // Past midnight UTC: a new spin is waiting.
+      // Past midnight UTC: a new spin (and a new wheel) is waiting.
       const d = latest.current;
       if (d && !d.ready && !unshown.current && Date.now() >= d.nextAt)
         void refresh();
     }, 30_000);
-    const pending = timers.current;
     return () => {
       live = false;
       clearInterval(clock);
-      pending.forEach(clearTimeout);
+      cancelAnimationFrame(frame.current);
       // Closed mid-spin: the prize still counts, so tell the app now.
       if (unshown.current) report.current(unshown.current, true);
     };
   }, []);
+
+  const reveal = (res: SpinResponse, angle: number) => {
+    unshown.current = null;
+    setRest(angle);
+    setData(res);
+    setSpinning(false);
+    setRevealed(true);
+    if (res.prize?.kind === 'empty') sfxEmpty();
+    else sfxWin(res.prize?.kind === 'rare');
+    report.current(res, true);
+  };
+
+  /**
+   * Turn the wheel from `from` to `to` degrees, one frame at a time. The
+   * pointer is a damped spring: a peg coming up to it pushes it aside, and
+   * it snaps back (with a click) as the peg slips past.
+   */
+  const turn = (from: number, to: number, S: number, done: () => void) => {
+    const contact = S * CONTACT;
+    const t0 = performance.now();
+    let last = t0;
+    let lastTick = 0;
+    let p = 0;
+    let v = 0;
+    let prevU = (((from + S / 2) % S) + S) % S;
+    let finished = false;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / SPIN_MS);
+      const a = from + (to - from) * easeOut(t);
+      if (disc.current) disc.current.style.transform = `rotate(${a}deg)`;
+      // u: degrees since the last peg passed the pointer.
+      const u = (((a + S / 2) % S) + S) % S;
+      if (u < prevU && now - lastTick > 28) {
+        sfxTick();
+        lastTick = now;
+      }
+      prevU = u;
+      const dt = Math.min(0.032, (now - last) / 1000);
+      last = now;
+      v += (-SPRING * p - DAMPING * v) * dt;
+      p += v * dt;
+      const gap = S - u;
+      if (gap < contact) {
+        const push = -MAX_FLICK * (1 - gap / contact);
+        if (p > push) {
+          p = push;
+          v = 0;
+        }
+      }
+      if (pointer.current) pointer.current.style.transform = `rotate(${p}deg)`;
+      if (t >= 1 && !finished) {
+        finished = true;
+        done();
+      }
+      // After the wheel stops, let the pointer settle, then end the loop
+      // (and never run longer than a second past the stop).
+      const settling = Math.abs(p) > 0.05 || Math.abs(v) > 0.5;
+      if (t < 1 || (settling && now - t0 < SPIN_MS + 1000))
+        frame.current = requestAnimationFrame(step);
+      else if (pointer.current) pointer.current.style.transform = '';
+    };
+    frame.current = requestAnimationFrame(step);
+  };
 
   const spin = async () => {
     unlock();
@@ -247,64 +362,56 @@ export const Spin = ({
     }
     unshown.current = res;
     latest.current = res;
+    const S = 360 / res.wheel.length;
     const slice = res.slice ?? 0;
-    // Land inside the slice, never on a line, after five full turns.
-    const jitter = (Math.random() - 0.5) * SLICE * 0.6;
-    const target = (((-slice * SLICE + jitter - angle) % 360) + 360) % 360;
-    setAngle(angle + 5 * 360 + target);
-    const ms = reduced ? 0 : SPIN_MS;
-    if (!reduced) {
-      // Clicks that slow down with the wheel.
-      let t = 0;
-      for (let i = 0; t < ms - 300; i++) {
-        timers.current.push(setTimeout(sfxTick, t));
-        t += 45 + i * i * 0.9;
-      }
-    }
-    timers.current.push(
-      setTimeout(() => {
-        unshown.current = null;
-        setData(res);
-        setSpinning(false);
-        setRevealed(true);
-        if (res.prize?.kind === 'empty') sfxEmpty();
-        else sfxWin(res.prize?.kind === 'rare');
-        report.current(res, true);
-      }, ms)
-    );
+    // Land inside the slice, clear of the pegs' reach, after six full turns.
+    const jitter = (Math.random() - 0.5) * 2 * S * LAND_JITTER;
+    const target = (((-slice * S + jitter - rest) % 360) + 360) % 360;
+    const to = rest + 6 * 360 + target;
+    if (reduced) reveal(res, to);
+    else turn(rest, to, S, () => reveal(res, to));
   };
 
+  const wheel = data?.wheel ?? [];
+
   return (
-    <section className="flex flex-col items-center gap-4 w-full max-w-[420px] screen-in">
-      <h2 className="font-display text-2xl">DAILY SPIN</h2>
-      <p className="text-text-muted text-center -mt-2">
-        One free spin a day. Points, or a rare skin.
+    <section className="flex flex-col items-center gap-3 w-full max-w-[460px] screen-in">
+      <div className="w-full flex items-center justify-between gap-2">
+        <h2 className="font-display text-2xl">DAILY SPIN</h2>
+        <GhostButton onClick={onClose} disabled={spinning}>
+          ← Back
+        </GhostButton>
+      </div>
+      <p className="text-text-muted text-sm -mt-2 self-start">
+        One free spin a day. New wheel tomorrow.
       </p>
       {failed ? (
         <p className="text-text-muted">Couldn't load the wheel.</p>
       ) : (
-        <Wheel angle={angle} />
+        <Wheel wheel={wheel} rest={rest} disc={disc} pointer={pointer} />
       )}
-      <div className="min-h-24 flex items-center" aria-live="polite">
-        {revealed && data?.prize && <Prize prize={data.prize} />}
+      <div
+        className="w-full min-h-20 flex flex-col items-center justify-center gap-1"
+        aria-live="polite"
+      >
+        {revealed && data?.prize ? (
+          <>
+            <Prize prize={data.prize} />
+            <p className="text-sm text-text-muted">
+              Next spin in <b className="text-text">{timeLeft(data.nextAt)}</b>
+            </p>
+          </>
+        ) : (
+          data?.ready && (
+            <PrimaryButton onClick={() => void spin()} disabled={spinning}>
+              {spinning ? 'Spinning…' : 'Spin'}
+            </PrimaryButton>
+          )
+        )}
       </div>
-      {data?.ready && !revealed ? (
-        <PrimaryButton onClick={() => void spin()} disabled={spinning}>
-          {spinning ? 'Spinning…' : 'Spin'}
-        </PrimaryButton>
-      ) : (
-        data && (
-          <p className="text-sm text-text-muted">
-            Next spin in <b className="text-text">{timeLeft(data.nextAt)}</b>
-          </p>
-        )
-      )}
       <p className="text-xs text-text-muted text-center">
-        Rare skins (Phoenix, Crystal, Aurora) land 1 spin in 50.
+        Up to 95 points. Rare skin (Phoenix, Crystal, Aurora): 1 in 50.
       </p>
-      <GhostButton onClick={onClose} className="w-full" disabled={spinning}>
-        ← Back
-      </GhostButton>
     </section>
   );
 };

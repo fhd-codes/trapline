@@ -16,6 +16,7 @@ import type {
   SkinId,
   SpinPrize,
   SpinResponse,
+  SpinSlice,
 } from '../../shared/api.ts';
 import { SHARE_MESSAGE_MAX } from '../../shared/api.ts';
 import {
@@ -26,7 +27,6 @@ import {
   isRareSkinId,
   pickSlice,
   RARE_SKINS,
-  SPIN_WHEEL,
   isSkinId,
   isTrapSoundId,
   itemKind,
@@ -72,6 +72,7 @@ import {
 import { cleanTrapName } from '../core/names.ts';
 import { hashString, mulberry32 } from '../core/prng.ts';
 import { isoWeek } from '../core/dates.ts';
+import { dailyWheel } from '../core/wheel.ts';
 
 /** A failed request: the route turns it into an HTTP status + ApiError body. */
 export class GameError extends Error {
@@ -108,6 +109,25 @@ const mapView = (m: GameMap): MapView => ({
   exit: [m.exit[0], m.exit[1]],
   walls: m.walls.map((p) => [p[0], p[1]]),
 });
+
+/**
+ * Where a stored spin sits on today's wheel. A record made under an older
+ * wheel layout (its index no longer shows that prize) is matched by prize
+ * instead; null if today's wheel has no such slice.
+ */
+export const sliceFor = (
+  wheel: readonly SpinSlice[],
+  rec: { slice: number; prize: SpinPrize }
+): number | null => {
+  const same = (s: SpinSlice | undefined) =>
+    !!s &&
+    s.kind === rec.prize.kind &&
+    (s.kind !== 'points' ||
+      (rec.prize.kind === 'points' && s.amount === rec.prize.amount));
+  if (same(wheel[rec.slice])) return rec.slice;
+  const i = wheel.findIndex(same);
+  return i < 0 ? null : i;
+};
 
 /** Trap names are user text: escape Reddit markdown before putting them in a comment. */
 export const escapeMd = (s: string): string =>
@@ -743,19 +763,27 @@ export class GameService {
 
   // ---------- daily spin ----------
 
-  private nextSpinAt(): number {
-    return Date.parse(`${this.day()}T00:00:00Z`) + DAY_MS;
+  async spinStatus(userIn: string | null): Promise<SpinResponse> {
+    return this.spinStatusFor(this.requireUser(userIn), this.day());
   }
 
-  async spinStatus(userIn: string | null): Promise<SpinResponse> {
-    const user = this.requireUser(userIn);
-    const raw = await this.store.hGet(K.spin(this.day()), user);
+  /**
+   * One day's spin state. Takes the day explicitly so a spin made a moment
+   * before midnight answers for the day it was made on.
+   */
+  private async spinStatusFor(
+    user: string,
+    day: string
+  ): Promise<SpinResponse> {
+    const raw = await this.store.hGet(K.spin(day), user);
     const rec = decode(raw, isSpinRecord);
+    const wheel = dailyWheel(day).map((w) => w.slice);
     return {
       ready: !raw,
-      slice: rec?.slice ?? null,
+      wheel,
+      slice: rec ? sliceFor(wheel, rec) : null,
       prize: rec?.prize ?? null,
-      nextAt: this.nextSpinAt(),
+      nextAt: Date.parse(`${day}T00:00:00Z`) + DAY_MS,
       points: await this.points(user),
     };
   }
@@ -768,8 +796,12 @@ export class GameService {
   async spin(userIn: string | null): Promise<SpinResponse> {
     const user = this.requireUser(userIn);
     const day = this.day();
-    const slice = pickSlice(this.rand());
-    const s = SPIN_WHEEL[slice]!.slice;
+    const wheel = dailyWheel(day);
+    const slice = pickSlice(
+      wheel.map((w) => w.weight),
+      this.rand()
+    );
+    const s = wheel[slice]!.slice;
     let prize: SpinPrize;
     if (s.kind === 'rare') {
       const pick = RARE_SKINS[Math.floor(this.rand() * RARE_SKINS.length)];
@@ -789,7 +821,7 @@ export class GameService {
       });
       await this.store.hSet(K.equipped(), { [user]: prize.skin });
     }
-    return this.spinStatus(user);
+    return this.spinStatusFor(user, day);
   }
 
   // ---------- share-catch ----------

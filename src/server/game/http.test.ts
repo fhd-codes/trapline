@@ -3,11 +3,13 @@ import { Hono } from 'hono';
 import assert from 'node:assert/strict';
 import { createApi } from './http.ts';
 import { MemoryStore } from './memoryStore.ts';
+import { GameService } from './service.ts';
 import { K } from '../core/keys.ts';
 import { generateMap } from '../core/mapgen.ts';
 import { key, neighbours8, wallSet, type Pos } from '../core/grid.ts';
 import { legalTrapTiles } from '../core/rules.ts';
 import { HOUSE_OWNER } from '../core/sampling.ts';
+import { dailyWheel, rollFor } from '../core/wheel.ts';
 import type {
   ShopResponse,
   SpinResponse,
@@ -24,6 +26,13 @@ import type {
 
 const DAY = '2026-12-05';
 const NOW = new Date(`${DAY}T12:00:00Z`);
+
+/** A dice roll that lands on today's first slice of this kind (and amount). */
+const rollTo = (kind: 'points' | 'empty' | 'rare', day = DAY) => {
+  const w = dailyWheel(day);
+  const i = w.findIndex((s) => s.slice.kind === kind);
+  return { roll: rollFor(w, i), slice: i, prize: w[i]!.slice };
+};
 
 type Harness = ReturnType<typeof harness>;
 
@@ -675,22 +684,32 @@ test('daily spin: once a day, pays points, and unlocks again tomorrow', async ()
   assert.equal(before.body.prize, null);
   assert.equal(before.body.nextAt, Date.parse('2026-12-06T00:00:00Z'));
 
-  h.rolls.push(0); // first slice: 50 points
+  assert.equal(before.body.wheel.length, 16);
+  const pts = rollTo('points');
+  const amount = pts.prize.kind === 'points' ? pts.prize.amount : -1;
+  assert.ok(amount > 0 && amount < 100);
+  h.rolls.push(pts.roll);
   const spun = await h.post<SpinResponse>('/api/spin');
   assert.equal(spun.status, 200);
-  assert.deepEqual(spun.body.prize, { kind: 'points', amount: 50 });
-  assert.equal(spun.body.slice, 0);
+  assert.deepEqual(spun.body.prize, { kind: 'points', amount });
+  assert.equal(spun.body.slice, pts.slice);
+  assert.deepEqual(spun.body.wheel[pts.slice], pts.prize);
   assert.equal(spun.body.ready, false);
-  assert.equal(spun.body.points, 50);
+  assert.equal(spun.body.points, amount);
 
   const again = await h.post<ApiError>('/api/spin');
   assert.equal(again.status, 409);
   assert.equal(again.body.error, 'already_spun');
   const today = await h.get<TodayResponse>('/api/today');
   assert.equal(today.body.me.spinReady, false);
-  assert.equal(today.body.me.points, 50);
+  assert.equal(today.body.me.points, amount);
 
   h.setNow(new Date('2026-12-06T09:00:00Z'));
+  assert.notDeepEqual(
+    (await h.get<SpinResponse>('/api/spin')).body.wheel,
+    before.body.wheel,
+    'a new day brings a new wheel'
+  );
   assert.equal(
     (await h.get<TodayResponse>('/api/today')).body.me.spinReady,
     true
@@ -702,7 +721,7 @@ test('daily spin: once a day, pays points, and unlocks again tomorrow', async ()
 
 test('daily spin: an empty slice pays nothing', async () => {
   const h = harness();
-  h.rolls.push(0.25); // 20 + 16 of 100: inside the first empty slice
+  h.rolls.push(rollTo('empty').roll);
   const spun = await h.post<SpinResponse>('/api/spin');
   assert.deepEqual(spun.body.prize, { kind: 'empty' });
   assert.equal(spun.body.points, 0);
@@ -710,8 +729,8 @@ test('daily spin: an empty slice pays nothing', async () => {
 
 test('daily spin: a rare skin is lent for a day or two, worn, then taken back', async () => {
   const h = harness();
-  // The rare slice is 70..72 of 100; then pick the 2nd rare skin, 2 days.
-  h.rolls.push(0.71, 0.5, 0.9);
+  // Land on the rare slice; then pick the 2nd rare skin, for 2 days.
+  h.rolls.push(rollTo('rare').roll, 0.5, 0.9);
   const spun = await h.post<SpinResponse>('/api/spin');
   assert.deepEqual(spun.body.prize, {
     kind: 'rare',
@@ -759,4 +778,53 @@ test('daily spin: a rare skin is lent for a day or two, worn, then taken back', 
     (await h.post('/api/shop/equip', { id: 'crystal' })).status,
     409
   );
+});
+
+// Regression: review finding (wheel v2) — a spin stored under the old fixed
+// wheel rested on the wrong slice of the new daily wheel.
+test('daily spin: a result from an older wheel layout is matched by prize, not index', async () => {
+  const h = harness();
+  const wheel = dailyWheel(DAY).map((w) => w.slice);
+  const pts = wheel.findIndex((s) => s.kind === 'points');
+  const prize = wheel[pts]!;
+  // Same prize, stale index (one past it); and a prize today's wheel lacks.
+  const wrong = (pts + 1) % wheel.length;
+  await h.store.hSet(K.spin(DAY), {
+    alice: JSON.stringify({ slice: wrong, prize }),
+    bob: JSON.stringify({ slice: 7, prize: { kind: 'points', amount: 500 } }),
+  });
+  const a = (await h.get<SpinResponse>('/api/spin')).body;
+  assert.equal(a.slice, pts);
+  assert.deepEqual(a.wheel[a.slice!], prize);
+  h.as('bob');
+  const b = (await h.get<SpinResponse>('/api/spin')).body;
+  assert.equal(b.slice, null, 'no 500 slice on the new wheel: rest at the top');
+  assert.deepEqual(b.prize, { kind: 'points', amount: 500 });
+  assert.equal(b.ready, false);
+});
+
+// Regression: review finding (wheel v2) — a spin a moment before midnight
+// answered with the next day's wheel, no prize and ready: true.
+test('daily spin: a spin made just before midnight answers for its own day', async () => {
+  const store = new MemoryStore();
+  const before = new Date('2026-12-05T23:59:59.999Z');
+  const after = new Date('2026-12-06T00:00:00.001Z');
+  let calls = 0;
+  // The first clock read (deciding the day) is before midnight; every later
+  // read is after it.
+  const game = new GameService(
+    store,
+    () => (calls++ === 0 ? before : after),
+    undefined,
+    () => rollTo('points').roll
+  );
+  const res = await game.spin('alice');
+  assert.equal(res.ready, false);
+  assert.deepEqual(
+    res.wheel,
+    dailyWheel(DAY).map((w) => w.slice)
+  );
+  assert.equal(res.slice, rollTo('points').slice);
+  assert.deepEqual(res.prize, rollTo('points').prize);
+  assert.equal(res.nextAt, Date.parse('2026-12-06T00:00:00Z'));
 });

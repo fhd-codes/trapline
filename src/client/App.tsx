@@ -236,14 +236,20 @@ export const App = () => {
           onHelp={openHelp}
         />
       )}
-      {today?.user && view !== 'login' && !help && (
-        <ActionBar
-          points={today.me.points}
-          spinReady={today.me.spinReady && panel !== 'spin'}
-          onSpin={() => openPanel('spin')}
-          onShop={() => openPanel('shop')}
-        />
-      )}
+      {/* Spin and Shop stay out of the way while you play: not on the
+          practice board, not during a run. */}
+      {today?.user &&
+        view !== 'login' &&
+        view !== 'tutorial' &&
+        view !== 'run' &&
+        !help && (
+          <ActionBar
+            points={today.me.points}
+            spinReady={today.me.spinReady && panel !== 'spin'}
+            onSpin={() => openPanel('spin')}
+            onShop={() => openPanel('shop')}
+          />
+        )}
       {help && <HowTo onClose={closeHelp} />}
       {!help && panel === 'shop' && <Shop onBack={closePanel} />}
       {!help && panel === 'spin' && (

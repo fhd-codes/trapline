@@ -4,6 +4,7 @@ import type {
   ItemKind,
   RareSkinId,
   SkinId,
+  SpinSlice,
   TrapSoundId,
 } from './skins';
 export type {
@@ -11,6 +12,7 @@ export type {
   ItemKind,
   RareSkinId,
   SkinId,
+  SpinSlice,
   TrapSoundId,
 } from './skins';
 export type Pos = [number, number];
@@ -162,6 +164,8 @@ export type SpinPrize =
 export type SpinResponse = {
   /** True if today's spin is still unused. */
   ready: boolean;
+  /** Today's wheel, clockwise from the top. A new layout every UTC day. */
+  wheel: SpinSlice[];
   /** Today's result once spun: the wheel slice and what it gave. */
   slice: number | null;
   prize: SpinPrize | null;

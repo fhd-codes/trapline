@@ -268,6 +268,12 @@ body {
 }
 
 /* ---------- daily spin ---------- */
+.wheel-box {
+  /* Full width on a phone, capped by the height left over so the spin panel
+     fits Reddit's webview. vh first: webviews without dvh keep this one. */
+  width: min(100%, 460px, max(220px, calc(100vh - 355px)));
+  width: min(100%, 460px, max(220px, calc(100dvh - 355px)));
+}
 .spin-ready {
   /* A notification nudge: a short wiggle every few seconds, not a constant buzz. */
   animation: nudge 2.6s var(--ease-out) infinite;
@@ -312,9 +318,6 @@ body {
     transform: scale(1.25);
   }
 }
-.wheel {
-  transition: transform 4.2s cubic-bezier(0.12, 0.8, 0.18, 1);
-}
 .wheel-pointer {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
 }
@@ -352,8 +355,7 @@ body {
   .rise {
     animation: none !important;
   }
-  .token-track,
-  .wheel {
+  .token-track {
     transition: none;
   }
   .lights-out {

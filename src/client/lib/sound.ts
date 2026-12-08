@@ -4,7 +4,7 @@ import type { TrapSoundId } from '../../shared/api';
  * Every sound is synthesised with Web Audio: no audio files, nothing to
  * license, a few KB of code. Browsers only allow audio after a user gesture,
  * so the context is created lazily on the first tap. A setting in
- * localStorage mutes everything; the ambient bed follows the same switch.
+ * localStorage mutes everything; the music loop follows the same switch.
  */
 
 const KEY = 'trapline:sound';
@@ -38,6 +38,13 @@ const audio = (): AudioContext | null => {
     master = ctx.createGain();
     master.gain.value = 0.55;
     master.connect(ctx.destination);
+    // Background tabs throttle timers to ~1s, which would chop the music:
+    // go quiet while hidden and pick up again on return.
+    const c = ctx;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void c.suspend();
+      else if (enabled) void c.resume();
+    });
   } catch {
     ctx = null;
   }
@@ -65,7 +72,7 @@ export const setSound = (on: boolean): void => {
   listeners.forEach((l) => l(on));
 };
 
-/** Call from a user gesture: resumes the context and starts the ambient bed. */
+/** Call from a user gesture: resumes the context and starts the music. */
 export const unlock = (): void => {
   if (!enabled) return;
   const c = audio();
@@ -94,6 +101,8 @@ type Tone = {
   /** Lowpass cutoff, to soften saw/square voices. */
   lp?: number;
   out?: AudioNode | null;
+  /** Absolute audio-clock start time; overrides `at` (music scheduling). */
+  when?: number;
 };
 
 const tone = ({
@@ -109,10 +118,11 @@ const tone = ({
   vibDepth = 0,
   lp,
   out,
+  when,
 }: Tone): void => {
   const c = audio();
   if (!c || !master || !enabled) return;
-  const t = c.currentTime + at;
+  const t = when ?? c.currentTime + at;
   const o = c.createOscillator();
   const g = c.createGain();
   o.type = type;
@@ -154,6 +164,7 @@ type Burst = {
   q?: number;
   attack?: number;
   out?: AudioNode | null;
+  when?: number;
 };
 
 const burst = ({
@@ -166,10 +177,11 @@ const burst = ({
   q,
   attack = 0,
   out,
+  when,
 }: Burst): void => {
   const c = audio();
   if (!c || !master || !enabled) return;
-  const t = c.currentTime + at;
+  const t = when ?? c.currentTime + at;
   const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -238,6 +250,7 @@ export const sfxTick = (): void => {
 
 /** A spin win: a bright arpeggio; a rare skin gets a longer shimmer. */
 export const sfxWin = (rare = false): void => {
+  duckMusic(rare ? 1.6 : 0.8);
   [72, 76, 79, 84].forEach((n, i) =>
     tone({ freq: m(n), type: 'triangle', dur: 0.4, gain: 0.16, at: i * 0.08 })
   );
@@ -1156,6 +1169,7 @@ export const playTrapSound = (id: TrapSoundId): void => {
   const bus = c.createGain();
   bus.connect(master);
   trapBus = bus;
+  duckMusic(3.2);
   const kit: Kit = {
     t: (o) => tone({ ...o, out: bus }),
     n: (o) => burst({ ...o, out: bus }),
@@ -1170,53 +1184,133 @@ export const playTrapSound = (id: TrapSoundId): void => {
   (RECIPES[id] ?? RECIPES.snap)(kit);
 };
 
-// ---------- ambient bed: a low dungeon drone with the odd water drip ----------
+// ---------- music: a light, thrilling loop ----------
+
+/**
+ * A quiet suspense loop at 104 BPM in A minor: a syncopated bass pulse over
+ * a soft heartbeat kick, light arpeggio plucks, ticking hats and a low pad.
+ * Am - F - Dm - E, four bars, round and round. Notes are scheduled a little
+ * ahead on the audio clock, so timing stays tight even if the page stutters.
+ */
+const BPM = 104;
+const STEP = 60 / BPM / 4; // one 16th note, in seconds
+const MUSIC_LEVEL = 0.6;
+const BARS = [
+  { root: 45, tones: [69, 72, 76] }, // Am
+  { root: 41, tones: [65, 69, 72] }, // F
+  { root: 38, tones: [62, 65, 69] }, // Dm
+  { root: 40, tones: [68, 71, 76] }, // E (G#: the tense one)
+];
+const BASS_STEPS = new Set([0, 3, 6, 8, 11, 14]);
+const ARP = [0, -1, 1, 2, -1, 1, 0, 2, 1, -1, 2, 1, 0, 2, -1, 1];
+let music: GainNode | null = null;
+
+const scheduleStep = (bus: GainNode, step: number, when: number): void => {
+  const bar = BARS[Math.floor(step / 16) % BARS.length]!;
+  const s = step % 16;
+  const out = bus;
+  // Heartbeat kick on the beat pairs: lub (1) and dub (3).
+  if (s === 0 || s === 8)
+    tone({ freq: 70, to: 42, dur: 0.22, gain: 0.16, when, out });
+  if (BASS_STEPS.has(s))
+    tone({
+      freq: m(bar.root),
+      type: 'triangle',
+      dur: STEP * 1.6,
+      gain: 0.09,
+      when,
+      lp: 700,
+      out,
+    });
+  const n = ARP[s]!;
+  if (n >= 0)
+    tone({
+      freq: m(bar.tones[n]!),
+      type: 'triangle',
+      dur: STEP * 2.2,
+      gain: s % 4 === 0 ? 0.045 : 0.03,
+      when,
+      lp: 2600,
+      out,
+    });
+  if (s % 4 === 2)
+    burst({ dur: 0.04, gain: 0.03, when, cutoff: 7000, type: 'highpass', out });
+  // A low pad under each bar, swelling in.
+  if (s === 0)
+    [bar.root + 12, bar.root + 19].forEach((note) =>
+      tone({
+        freq: m(note),
+        dur: STEP * 16,
+        gain: 0.025,
+        attack: 0.8,
+        hold: 0.75,
+        when,
+        out,
+      })
+    );
+  // Every fourth bar ends with a rising tick-tock: tension before the loop.
+  if (step % 64 >= 60)
+    tone({
+      freq: m(81 + (step % 4) * 2),
+      type: 'square',
+      dur: 0.05,
+      gain: 0.015,
+      when,
+      out,
+    });
+};
 
 function startAmbient(): void {
   const c = audio();
   if (!c || !master || !enabled || ambient) return;
-  const bed = c.createGain();
-  bed.gain.value = 0;
-  bed.gain.linearRampToValueAtTime(0.045, c.currentTime + 3);
-  bed.connect(master);
-  const oscs = [55, 82.4, 110.2].map((f, i) => {
-    const o = c.createOscillator();
-    o.type = i === 1 ? 'triangle' : 'sine';
-    o.frequency.value = f;
-    const g = c.createGain();
-    g.gain.value = i === 0 ? 0.6 : 0.25;
-    // Slow swell so the drone breathes.
-    const lfo = c.createOscillator();
-    lfo.frequency.value = 0.07 + i * 0.03;
-    const depth = c.createGain();
-    depth.gain.value = 0.15;
-    lfo.connect(depth).connect(g.gain);
-    o.connect(g).connect(bed);
-    o.start();
-    lfo.start();
-    return [o, lfo];
-  });
-  const drip = setInterval(() => {
-    if (Math.random() < 0.5)
-      tone({
-        freq: 1400 + Math.random() * 600,
-        to: 700,
-        type: 'sine',
-        dur: 0.18,
-        gain: 0.03,
-      });
-  }, 4000);
+  const bus = c.createGain();
+  bus.gain.value = 0;
+  bus.gain.linearRampToValueAtTime(MUSIC_LEVEL, c.currentTime + 2.5);
+  bus.connect(master);
+  music = bus;
+  let step = 0;
+  let next = c.currentTime + 0.1;
+  const timer = setInterval(() => {
+    // Keep 0.2s of notes queued; catch up quietly after a stall.
+    if (next < c.currentTime) next = c.currentTime + 0.05;
+    while (next < c.currentTime + 0.2) {
+      scheduleStep(bus, step, next);
+      next += STEP;
+      step++;
+    }
+  }, 50);
   ambient = {
     stop: () => {
-      clearInterval(drip);
+      clearInterval(timer);
       const t = c.currentTime;
-      bed.gain.cancelScheduledValues(t);
-      bed.gain.setValueAtTime(bed.gain.value, t);
-      bed.gain.linearRampToValueAtTime(0, t + 0.4);
-      oscs.flat().forEach((o) => o.stop(t + 0.5));
+      bus.gain.cancelScheduledValues(t);
+      bus.gain.setValueAtTime(bus.gain.value, t);
+      bus.gain.linearRampToValueAtTime(0, t + 0.4);
+      setTimeout(() => bus.disconnect(), 600);
+      music = null;
     },
   };
 }
+
+let duckUntil = 0;
+
+/**
+ * Pull the music down while a trap sound or prize plays, then bring it back.
+ * Overlapping ducks only ever extend the quiet, never cut it short.
+ */
+const duckMusic = (seconds: number): void => {
+  const c = audio();
+  if (!c || !music) return;
+  const t = c.currentTime;
+  const until = Math.max(duckUntil, t + seconds);
+  duckUntil = until;
+  const low = MUSIC_LEVEL * 0.25;
+  music.gain.cancelScheduledValues(t);
+  music.gain.setValueAtTime(music.gain.value, t);
+  music.gain.linearRampToValueAtTime(low, t + 0.08);
+  music.gain.setValueAtTime(low, until);
+  music.gain.linearRampToValueAtTime(MUSIC_LEVEL, until + 0.8);
+};
 
 function stopAmbient(): void {
   ambient?.stop();

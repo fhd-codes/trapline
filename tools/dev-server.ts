@@ -11,7 +11,8 @@
  *   POST /__dev/seed?n=30          add n bot traps for today (bots also run, to make catches)
  *   POST /__dev/time?days=1        move the server clock forward (to test Reveal / streaks)
  *   POST /__dev/points?as=alice&n=500  give a player shop points
- *   POST /__dev/rand?v=0.99        fix the daily spin's dice (omit v to unfix)
+ *   POST /__dev/rand?kind=rare     force today's spin onto a slice kind (rare|empty|points);
+ *                                  ?v=0.5 fixes the raw dice; no query unfixes
  *   POST /__dev/reset              wipe everything
  */
 import { Hono } from 'hono';
@@ -20,6 +21,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { createApi } from '../src/server/game/http.ts';
 import { MemoryStore } from '../src/server/game/memoryStore.ts';
 import { GameService } from '../src/server/game/service.ts';
+import { dailyWheel, rollFor } from '../src/server/core/wheel.ts';
 import { runDaily } from '../src/server/game/daily.ts';
 import { K } from '../src/server/core/keys.ts';
 import { generateMap } from '../src/server/core/mapgen.ts';
@@ -154,8 +156,16 @@ app.post('/__dev/points', async (c) => {
 });
 
 app.post('/__dev/rand', (c) => {
+  // ?kind=rare|empty|points lands on today's first slice of that kind;
+  // ?v=0.5 fixes the raw dice; neither unfixes.
   const v = c.req.query('v');
-  forcedRand = v === undefined ? null : Number(v);
+  const kind = c.req.query('kind');
+  if (kind) {
+    const w = dailyWheel(svc().day());
+    const i = w.findIndex((s) => s.slice.kind === kind);
+    if (i < 0) return c.json({ error: 'kind' }, 400);
+    forcedRand = rollFor(w, i);
+  } else forcedRand = v === undefined ? null : Number(v);
   return c.json({ ok: true, rand: forcedRand });
 });
 
